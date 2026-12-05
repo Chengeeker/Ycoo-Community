@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable fun CommunityApp(site:Site, nav:Nav = remember { Nav() }) {
     val snack=remember {SnackbarHostState()}
-    val window=(LocalContext.current as? android.app.Activity)?.window
+    val window=androidx.activity.compose.LocalActivity.current?.window
     val lightSystemBars=!LocalDark.current && nav.gallery==null
     SideEffect {
         if(window!=null) {
