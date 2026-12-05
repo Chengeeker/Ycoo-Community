@@ -4,8 +4,9 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val ciUnsignedRelease = providers.gradleProperty("ciUnsignedRelease").orNull == "true"
 val signing = Properties().apply {
-    rootProject.file("key.properties").inputStream().use { load(it) }
+    if (!ciUnsignedRelease) rootProject.file("key.properties").inputStream().use { load(it) }
 }
 android {
     testOptions { unitTests.isIncludeAndroidResources = true }
@@ -15,12 +16,12 @@ android {
         applicationId = "ycoo.net.php"
         minSdk = 24
         targetSdk = 36
-        versionCode = 93
-        versionName = "2.0.10"
+        versionCode = 94
+        versionName = "2.0.11"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
-        create("release") {
+        if (!ciUnsignedRelease) create("release") {
             storeFile = rootProject.file(signing.getProperty("storeFile"))
             storeType = "PKCS12"
             storePassword = signing.getProperty("storePassword")
@@ -29,7 +30,7 @@ android {
         }
     }
     buildTypes {
-        release { signingConfig = signingConfigs.getByName("release");isMinifyEnabled=true;isShrinkResources=true;proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }
+        release { signingConfig = signingConfigs.findByName("release");isMinifyEnabled=true;isShrinkResources=true;proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
@@ -106,3 +107,4 @@ val verifyComposeAlignment by tasks.registering {
     }
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(verifyComposeAlignment) }
+

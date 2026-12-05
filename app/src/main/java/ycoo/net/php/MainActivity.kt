@@ -204,7 +204,8 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
     }
 }
 
-@Composable fun FrostedHeader(modifier: Modifier = Modifier, color:Color=LocalHeaderColor.current, materialAlpha:Float=.45f, content: @Composable ColumnScope.() -> Unit) {
+@Composable fun FrostedHeader(modifier: Modifier = Modifier, color:Color=LocalHeaderColor.current, materialAlpha:Float=.45f, glass: Modifier? = null, content: @Composable ColumnScope.() -> Unit) {
+    if (glass != null) { Column(modifier.fillMaxWidth().then(glass), content = content); return }
     val border=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.24f)
     Column(modifier.fillMaxWidth().backdrop(20.dp)
         .background(color.copy(alpha=materialAlpha))
@@ -238,10 +239,11 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
         else -> mapOf("login" to "登录源社区","settings" to "设置","history" to "阅读历史","appearance" to "个性化","reading" to "阅读与社区功能","messages" to "消息提醒","cloud" to "云盘","services" to "社区服务","account" to "我的账户","reply-tools" to "编辑回复菜单","promotion" to "访问推广","credits" to "我的积分","darkroom" to "小黑屋","profile-settings" to "资料设置","licenses" to "开源许可")[route] ?: "源社区"
     }
     val backdrop=rememberBackdrop()
+    val readingBars = rememberReadingBars(route to tab, route.isEmpty() && tab == 0 || route.startsWith("thread:"))
     val headerTabs=remember(route,site.uid){mutableStateMapOf<Int,@Composable () -> Unit>()}
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ResponsivePageScroll(Modifier.fillMaxSize().recordBackdrop(backdrop).background(MaterialTheme.colorScheme.background).then(if(route.isEmpty() && !floating) Modifier.padding(bottom=68.dp+systemBottom) else Modifier)) {
+        ResponsivePageScroll(Modifier.fillMaxSize().readingScroll(readingBars).recordBackdrop(backdrop).background(MaterialTheme.colorScheme.background).then(if(route.isEmpty() && !floating) Modifier.padding(bottom=68.dp+systemBottom) else Modifier)) {
             CompositionLocalProvider(LocalPageTop provides top,LocalPageBottom provides bottom,LocalNav provides nav, LocalHeaderTabs provides headerTabs) {
                 key(site.uid,route) {
                     when {
@@ -282,7 +284,11 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
                 }
             }
         }
-        if(!route.startsWith("web:")&&!route.startsWith("video:")) FrostedHeader {
+        if(!route.startsWith("web:")&&!route.startsWith("video:")) FrostedHeader(
+            modifier = Modifier.readingSlide(readingBars, top = true),
+            glass = readingHeaderGlass(backdrop.layer, { backdrop.origin }, MaterialTheme.colorScheme.background, glass,
+                site.prefs.getBoolean("translucentNavigationGlass", false)),
+        ) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(toolbarHeight).padding(end=if(route.isEmpty() && tab==3)4.dp else 0.dp),verticalAlignment=Alignment.CenterVertically) {
                 if(route.isNotEmpty()) Box(Modifier.width(56.dp),contentAlignment=Alignment.Center) {IconButton(onClick=tap(nav::back)) {Icon(Icons.AutoMirrored.Rounded.ArrowBack,"返回",Modifier.size(if(route.startsWith("profile:"))20.dp else 24.dp))}}
                 Column(Modifier.weight(1f).padding(start=if(route.startsWith("profile:"))8.dp else 16.dp).combinedClickable(onClick=tap {nav.scrollTop?.invoke()},onDoubleClick=if(route.isEmpty()&&(tab==0||tab==2))tap{nav.refresh?.invoke()}else null),verticalArrangement=Arrangement.Center) {
@@ -307,7 +313,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
             }
             headerTabs[if(route.isEmpty())tab else -1]?.invoke()
         }
-        if(route.isEmpty()) OriginalNavigation(tab,{i->if(i==tab && i==0)nav.scrollTop?.invoke() else setTab(i)},Modifier.align(Alignment.BottomCenter))
+        if(route.isEmpty()) OriginalNavigation(tab,{i->if(i==tab && i==0)nav.scrollTop?.invoke() else setTab(i)},Modifier.align(Alignment.BottomCenter).readingSlide(readingBars, top = false))
         if(route.startsWith("forum:")) OriginalFab(onClick={val editor="editor:${route.split(':')[1]}::";if(site.loggedIn)nav.open(editor)else nav.loginThen(editor)},modifier=Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {Icon(Icons.Outlined.Edit,"发帖")}
 
 
@@ -330,5 +336,6 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
         if(fallback&&failed)Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),contentAlignment=Alignment.Center) {Icon(Icons.Outlined.Image,null)}
     }
 }
+
 
 
