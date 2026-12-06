@@ -239,7 +239,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
         else -> mapOf("login" to "登录源社区","settings" to "设置","history" to "阅读历史","appearance" to "个性化","reading" to "阅读与社区功能","messages" to "消息提醒","cloud" to "云盘","services" to "社区服务","account" to "我的账户","reply-tools" to "编辑回复菜单","promotion" to "访问推广","credits" to "我的积分","darkroom" to "小黑屋","profile-settings" to "资料设置","licenses" to "开源许可")[route] ?: "源社区"
     }
     val backdrop=rememberBackdrop()
-    val readingBars = rememberReadingBars(route to tab, route.isEmpty() && tab == 0 || route.startsWith("thread:"))
+    val readingBars = rememberReadingBars(route to tab, site.prefs.getBoolean("feedImmersion", false) && (route.isEmpty() && tab == 0 || route.startsWith("thread:")))
     val headerTabs=remember(route,site.uid){mutableStateMapOf<Int,@Composable () -> Unit>()}
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
