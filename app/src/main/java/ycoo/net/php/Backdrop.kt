@@ -18,13 +18,17 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
 class Backdrop(val layer:GraphicsLayer) {
+    var coordinates: LayoutCoordinates? = null
     var origin=Offset.Zero
     var frame=0L
     var recording=false
 }
 val LocalBackdrop=staticCompositionLocalOf<Backdrop?>{null}
 @Composable fun rememberBackdrop():Backdrop {val layer=rememberGraphicsLayer();return remember(layer){Backdrop(layer)}}
-fun Modifier.recordBackdrop(state:Backdrop)=onGloballyPositioned{state.origin=it.positionInRoot()}.drawWithContent{
+fun Modifier.recordBackdrop(state:Backdrop)=onGloballyPositioned {
+    state.coordinates = it
+    state.origin = it.positionInRoot()
+}.drawWithContent{
     state.recording=true
     try{state.layer.record{this@drawWithContent.drawContent()}}finally{state.recording=false}
     state.frame++;drawLayer(state.layer)

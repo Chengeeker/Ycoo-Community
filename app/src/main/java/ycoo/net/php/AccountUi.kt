@@ -142,7 +142,7 @@ fun accountOpen(site:Site,nav:Nav,route:String,title:String?=null) {if(title!=nu
         }
         item {AppearanceSection("底部导航") {SettingSwitch("floating","使用悬浮底栏",Icons.Rounded.Dock,default=true,tint=MaterialTheme.colorScheme.primary)}}
         item {AppearanceSection("显示效果") {SettingSwitch("liquidGlass","使用液态玻璃效果",Icons.Rounded.BlurOn,tint=MaterialTheme.colorScheme.primary)
-            if(site.prefs.getBoolean("liquidGlass",false) && site.prefs.getBoolean("floating",true)) NavigationGlassChoice(site.prefs.getBoolean("translucentNavigationGlass",false), hapticsEnabled = site.prefs.getBoolean("haptics",true)) { site.setting("translucentNavigationGlass",it) }
+            if(site.prefs.getBoolean("liquidGlass",false)) NavigationGlassChoice(site.prefs.getBoolean("translucentNavigationGlass",false), hapticsEnabled = site.prefs.getBoolean("haptics",true)) { site.setting("translucentNavigationGlass",it) }
         }}
         item {AppearanceSection("手势与动效") {SettingSwitch("feedImmersion","时间线沉浸模式",Icons.Rounded.Swipe,"向下浏览时收起顶栏和底栏，反向滑动时恢复",tint=MaterialTheme.colorScheme.primary)}}
         item {AppearanceSection("触感与震动") {SettingSwitch("haptics","触感与震动反馈",Icons.Rounded.Vibration,default=true,tint=MaterialTheme.colorScheme.primary)}}
