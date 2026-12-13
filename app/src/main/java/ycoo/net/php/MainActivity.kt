@@ -240,7 +240,8 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
     val headerTabs=remember(route,site.uid){mutableStateMapOf<Int,@Composable () -> Unit>()}
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ResponsivePageScroll(Modifier.fillMaxSize().readingScroll(readingBars).recordBackdrop(backdrop).background(MaterialTheme.colorScheme.background).then(if(route.isEmpty() && !floating) Modifier.padding(bottom=68.dp+systemBottom) else Modifier)) {
+        val capture = if (route.startsWith("web:")) Modifier else Modifier.recordBackdrop(backdrop)
+        ResponsivePageScroll(Modifier.fillMaxSize().readingScroll(readingBars).then(capture).background(MaterialTheme.colorScheme.background).then(if(route.isEmpty() && !floating) Modifier.padding(bottom=68.dp+systemBottom) else Modifier)) {
             CompositionLocalProvider(LocalPageTop provides top,LocalPageBottom provides bottom,LocalNav provides nav, LocalHeaderTabs provides headerTabs) {
                 key(site.uid,route) {
                     when {
@@ -299,7 +300,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
                         IconButton(onClick=tap {nav.refresh?.invoke()}) {Icon(Icons.Rounded.Refresh,"刷新")}
                         IconButton(onClick=tap {nav.open("search")}) {Icon(Icons.Rounded.Search,"搜索")}
                         var menu by remember {mutableStateOf(false)}
-                        Box {IconButton(onClick={menu=true}) {Icon(Icons.Rounded.MoreVert,"更多操作")}; DropdownMenu(menu,{menu=false}) {
+                        Box {IconButton(onClick={menu=true}) {Icon(Icons.Rounded.MoreVert,"更多操作")}; SiteActionMenu(site, menu, {menu=false}) {
                             if(tab==0) DropdownMenuItem(text={Text("浏览全部版块")},onClick={menu=false;setTab(1)})
                             DropdownMenuItem(text={Text("打开原站")},onClick={menu=false;nav.open("web:$ORIGIN/${if(tab==0)"portal.php" else "forum.php?mod=guide&view=newthread"}")})
                         }}

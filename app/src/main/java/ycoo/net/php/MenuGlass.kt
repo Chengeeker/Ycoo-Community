@@ -34,12 +34,13 @@ import kotlinx.coroutines.withContext
 private class PostMenuSource(
     val layer: GraphicsLayer,
     val background: Color,
+    val screenOrigin: Offset?,
     val host: () -> LayoutCoordinates?,
 ) : KyantBackdrop {
     override val isCoordinatesDependent = true
 
     fun offset(menu: LayoutCoordinates?): Offset {
-        val page = host()?.takeIf { it.isAttached }?.positionOnScreen() ?: return Offset.Unspecified
+        val page = screenOrigin ?: host()?.takeIf { it.isAttached }?.positionOnScreen() ?: return Offset.Unspecified
         val window = menu?.takeIf { it.isAttached }?.positionOnScreen() ?: return Offset.Unspecified
         return if (page.isSpecified && window.isSpecified) page - window else Offset.Unspecified
     }
@@ -60,12 +61,15 @@ internal fun postMenuGlass(
     shape: Shape,
     layer: GraphicsLayer?,
     translucent: Boolean,
+    screenOrigin: Offset? = null,
     host: () -> LayoutCoordinates?,
 ): Modifier? {
     if (layer == null) return null
     val colors = MaterialTheme.colorScheme
     val currentHost by rememberUpdatedState(host)
-    val source = remember(layer, colors.background) { PostMenuSource(layer, colors.background) { currentHost() } }
+    val source = remember(layer, colors.background, screenOrigin) {
+        PostMenuSource(layer, colors.background, screenOrigin) { currentHost() }
+    }
     val tint = (if (colors.surface.luminance() < .5f) Color.Black else Color.White)
         .copy(alpha = if (translucent) .56f else .76f)
     val radius = if (translucent) 6.dp else 2.dp
@@ -171,6 +175,35 @@ private fun blurMenuPixels(pixels: IntArray, width: Int, height: Int, radius: In
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun SiteActionMenu(
+    site: Site,
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    browser: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // File lists have a menu on every row. Keep only the visible popup and its exit animation alive.
+    var attached by remember { mutableStateOf(false) }
+    if (!expanded && !attached) return
+    val enabled = site.prefs.getBoolean("liquidGlass", false)
+    val page = if (enabled && !browser) LocalBackdrop.current else null
+    val snapshot = rememberBrowserMenuSnapshot(browser && enabled)
+    val shape = RoundedCornerShape(12.dp)
+    val glass = postMenuGlass(
+        shape, snapshot?.layer ?: page?.layer,
+        site.prefs.getBoolean("translucentNavigationGlass", false),
+        screenOrigin = snapshot?.screenOrigin,
+    ) { page?.coordinates }
+    PostDropdownMenu(expanded, onDismissRequest, glass, shape) {
+        DisposableEffect(Unit) {
+            attached = true
+            onDispose { attached = false }
+        }
+        content()
     }
 }
 

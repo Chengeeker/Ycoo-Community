@@ -6,15 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -71,24 +65,17 @@ class PostMenuGlassTest {
     @Test fun popupPaintsRowsAndReceiveTouchesAcrossStyleChanges() {
         activity.setup()
         var visible by mutableStateOf(false)
-        var clear by mutableStateOf(true)
-        var enabled by mutableStateOf(true)
+        val site = Site(activity.get().application, startSession = false)
         var taps = 0
         compose.setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                val layer = rememberGraphicsLayer()
-                var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().onGloballyPositioned { host = it }.drawWithContent {
-                        layer.record { this@drawWithContent.drawContent() }
-                        drawLayer(layer)
-                    }.background(androidx.compose.ui.graphics.Color(0xFF18365C)))
-                    val shape = RoundedCornerShape(12.dp)
-                    val glass = postMenuGlass(shape, layer.takeIf { enabled }, clear) { host }
+                val page = rememberBackdrop()
+                CompositionLocalProvider(LocalBackdrop provides page) {
+                    Box(Modifier.fillMaxSize().recordBackdrop(page).background(androidx.compose.ui.graphics.Color(0xFF18365C)))
                     fun close() { visible = false }
                     fun choose() { taps++; close() }
                     Box(Modifier.padding(start = 180.dp, top = 240.dp)) {
-                        PostDropdownMenu(visible, ::close, glass, shape) {
+                        SiteActionMenu(site, visible, ::close) {
                             DropdownMenuItem(text = { Text("Copy text") }, onClick = ::choose)
                             DropdownMenuItem(text = { Text("Copy link") }, onClick = ::close)
                         }
@@ -97,7 +84,12 @@ class PostMenuGlassTest {
             }
         }
         for (style in listOf(1, 2, 0)) {
-            compose.runOnIdle { enabled = style != 0; clear = style == 1; visible = true }
+            compose.runOnIdle {
+                site.prefs.edit().putBoolean("floating", false)
+                    .putBoolean("liquidGlass", style != 0)
+                    .putBoolean("translucentNavigationGlass", style == 1).apply()
+                visible = true
+            }
             checkWindow("Copy text", false)
             compose.onNodeWithText("Copy text").performTouchInput { click() }
             compose.onNodeWithText("Copy text").assertDoesNotExist()

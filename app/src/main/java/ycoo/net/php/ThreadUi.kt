@@ -57,13 +57,7 @@ import org.json.JSONObject
         IconButton(onClick=tap {if(!site.loggedIn)nav.open("login")else site.run {site.syncSession();site.api("favthread",mapOf("id" to tid,"favoritesubmit" to "true"),mapOf("formhash" to site.formhash,"description" to ""));site.status="已收藏到源社区"}}){Icon(Icons.Outlined.BookmarkBorder,"收藏")}
         var menu by remember {mutableStateOf(false)}
         Box {IconButton(onClick={menu=true}){Icon(Icons.Rounded.MoreVert,"更多操作")}
-            val page = LocalBackdrop.current
-            val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-            val glass = postMenuGlass(
-                shape, page?.layer?.takeIf { site.prefs.getBoolean("liquidGlass", false) },
-                site.prefs.getBoolean("translucentNavigationGlass", false),
-            ) { page?.coordinates }
-            PostDropdownMenu(menu, { menu = false }, glass, shape) {
+            SiteActionMenu(site, menu, { menu = false }) {
             listOf("复制链接","在原站查看","分享帖子","网页查找","电脑版").forEachIndexed {i,label->DropdownMenuItem(text={Text(label)},onClick={menu=false;val url="$ORIGIN/thread-$tid-1-1.html";when(i){0->{clipboard.setText(AnnotatedString(url));site.status="链接已复制"};2->context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,url),"分享帖子"));else->nav.open("web:$url?mobile=${if(i==4)"no"else"2"}${if(i==3)"#compose-find"else""}")}})}
         }}
     }
