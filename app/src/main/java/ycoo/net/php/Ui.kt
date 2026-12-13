@@ -223,7 +223,6 @@ private object NoPressIndication:IndicationNodeFactory {
     scroll: Boolean = false,
     height: Dp = 48.dp,
     secondary: Boolean = false,
-    divider: Boolean = true,
     maxLines: Int = 1,
     onSelected: (Int) -> Unit
 ) {
@@ -243,11 +242,10 @@ private object NoPressIndication:IndicationNodeFactory {
             )
         }
     }
-    val line: @Composable () -> Unit = { if (divider) HorizontalDivider(color = scheme.outlineVariant) }
     when {
-        scroll -> PrimaryScrollableTabRow(selected, edgePadding=0.dp, containerColor=Color.Transparent, divider=line, tabs=tabs)
-        secondary -> SecondaryTabRow(selected, containerColor=Color.Transparent, divider=line, tabs=tabs)
-        else -> PrimaryTabRow(selected, containerColor=Color.Transparent, divider=line, tabs=tabs)
+        scroll -> PrimaryScrollableTabRow(selected, edgePadding=0.dp, containerColor=Color.Transparent, divider={}, tabs=tabs)
+        secondary -> SecondaryTabRow(selected, containerColor=Color.Transparent, divider={}, tabs=tabs)
+        else -> PrimaryTabRow(selected, containerColor=Color.Transparent, divider={}, tabs=tabs)
     }
 }
 

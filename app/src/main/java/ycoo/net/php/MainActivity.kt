@@ -2,7 +2,6 @@ package ycoo.net.php
 
 import android.os.Bundle
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -206,11 +205,9 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
 
 @Composable fun FrostedHeader(modifier: Modifier = Modifier, color:Color=LocalHeaderColor.current, materialAlpha:Float=.45f, glass: Modifier? = null, content: @Composable ColumnScope.() -> Unit) {
     if (glass != null) { Column(modifier.fillMaxWidth().then(glass), content = content); return }
-    val border=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.24f)
     Column(modifier.fillMaxWidth().backdrop(20.dp)
         .background(color.copy(alpha=materialAlpha))
-        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha=.95f),color.copy(alpha=0f))))
-        .drawWithContent{drawContent();drawLine(border,androidx.compose.ui.geometry.Offset(0f,size.height-.25.dp.toPx()),androidx.compose.ui.geometry.Offset(size.width,size.height-.25.dp.toPx()),.5.dp.toPx())}) {
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha=.95f),color.copy(alpha=0f))))) {
         content()
     }
 }

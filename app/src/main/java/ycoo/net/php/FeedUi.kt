@@ -46,7 +46,7 @@ import org.json.JSONObject
         index=i;site.prefs.edit().putInt(pref,i).apply()
     }}
     HeaderTabs {
-        OriginalTabs(tabs.map {it.first},index,scroll=key=="guide",height=tabHeight,divider=!isFollowing,onSelected=::select)
+        OriginalTabs(tabs.map {it.first},index,scroll=key=="guide",height=tabHeight,onSelected=::select)
         if(isFollowing) OriginalTabs(listOf("我的关注","关注版块","好友动态"),following,secondary=true) {following=it;site.prefs.edit().putInt("$pref.following",it).apply()}
     }
     Box(Modifier.fillMaxSize()) {
