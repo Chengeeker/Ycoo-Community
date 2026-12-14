@@ -64,7 +64,7 @@ import org.json.JSONObject
         val u=user
         if(u==null)Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){if(loading)CircularProgressIndicator()else Failure(error.ifBlank {"无法读取用户资料"},{scope.launch{load()}})}
         else {
-            val list=rememberLazyListState()
+            val list=rememberLucentListState()
             val profileBackdrop=rememberBackdrop()
             val tabHeight=maxOf(52.dp,with(LocalDensity.current){12.sp.toDp()}*1.2f+24.dp)
             PullToRefreshBox(isRefreshing=loading,onRefresh={scope.launch{load();if(kind!="profile")loadContent(true)}},modifier=Modifier.weight(1f)) {

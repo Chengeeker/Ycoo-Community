@@ -144,7 +144,7 @@ import org.json.JSONObject
     val feed=remember(site.uid,site.epoch,view) {site.feed(view)}
     val scope=rememberCoroutineScope(); val top=LocalPageTop.current
     val position="position.${site.uid}.$view"
-    val list=key(view){rememberLazyListState(site.prefs.getInt("$position.index",0),site.prefs.getInt("$position.offset",0))}
+    val list=key(view){rememberLucentListState(site.prefs.getInt("$position.index",0),site.prefs.getInt("$position.offset",0))}
     val forum=initial.startsWith("forum:")
     val tabHeight=filterTabHeight()
     val localTop=top+if(forum)tabHeight else 0.dp

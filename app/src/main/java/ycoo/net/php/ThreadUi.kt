@@ -24,7 +24,7 @@ import org.json.JSONObject
 @Composable fun ThreadPage(site:Site,nav:Nav,tid:String) {
     var posts by remember {mutableStateOf(emptyList<JSONObject>())};var thread by remember {mutableStateOf(JSONObject())};var fid by remember {mutableStateOf("")}
     var purchaseRequired by remember {mutableStateOf(false)};var busy by remember {mutableStateOf(false)};var error by remember {mutableStateOf("")};var retryRefresh by remember {mutableStateOf(false)};var page by remember {mutableIntStateOf(0)};var more by remember {mutableStateOf(true)}
-    val scope=rememberCoroutineScope();val ticket=site.epoch;val state=rememberLazyListState();val clipboard=LocalClipboardManager.current;val context=LocalContext.current
+    val scope=rememberCoroutineScope();val ticket=site.epoch;val state=rememberLucentListState();val clipboard=LocalClipboardManager.current;val context=LocalContext.current
     suspend fun load(refresh:Boolean=false) {
         if(busy)return;busy=true;error=""
         try {coroutineScope {
