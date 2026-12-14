@@ -8,7 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import dev.chengeeker.refresh.ReadingRefresh
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
@@ -164,18 +164,30 @@ import org.json.JSONObject
     }
     LaunchedEffect(list,feed) {snapshotFlow {list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset}.debounce(300).collect {feed.savePosition(it.first,it.second)}}
     LaunchedEffect(list,feed) {snapshotFlow {list.isScrollInProgress && list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let {it>=list.layoutInfo.totalItemsCount-3}==true}.collect {if(it && feed.topics.isNotEmpty() && feed.error.isEmpty())feed.load()}}
-    PullToRefreshBox(isRefreshing=feed.busy && feed.topics.isNotEmpty(),onRefresh={scope.launch {feed.load(true)}},modifier=Modifier.fillMaxSize()) {
+    var pulling by remember(feed) { mutableStateOf(false) }
+    ReadingRefresh(
+        isRefreshing = pulling,
+        onRefresh = tap { scope.launch {
+            pulling = true
+            try { feed.load(true) } finally { pulling = false }
+        } },
+        modifier = Modifier.fillMaxSize(),
+        topInset = localTop,
+        enabled = active && !feed.busy,
+        failed = feed.error.isNotEmpty(),
+        resetKey = if (active) feed else null,
+    ) {
         LazyColumn(state=list,modifier=Modifier.fillMaxSize().smoothFeedTail(list),contentPadding=PaddingValues(top=localTop+if(view.startsWith("following"))0.dp else 12.dp,bottom=LocalPageBottom.current)) {
             if(feed.sections.isNotEmpty()) item {PortalSections(feed.sections,nav)}
             if(!view.startsWith("my:"))item {Spacer(Modifier.height(12.dp))}
             items(feed.topics,key={it.id}) {Box(Modifier.padding(horizontal=12.dp)) {TopicRow(site,it,nav,view=="following")}}
             if(feed.topics.isEmpty())item {
                 Box(Modifier.fillMaxWidth().then(if(feed.sections.isEmpty())Modifier.fillParentMaxHeight()else Modifier.padding(24.dp)),contentAlignment=Alignment.Center) {
-                    when {feed.busy->CircularProgressIndicator();feed.error.isNotEmpty()->Failure(feed.error,{scope.launch{feed.load(true)}});else->Text(if(view.startsWith("my:"))"暂无内容"else"暂无帖子")}
+                    when {pulling->Unit;feed.busy->CircularProgressIndicator();feed.error.isNotEmpty()->Failure(feed.error,{scope.launch{feed.load(true)}});else->Text(if(view.startsWith("my:"))"暂无内容"else"暂无帖子")}
                 }
             } else item {
                 Box(Modifier.fillMaxWidth().padding(16.dp),contentAlignment=Alignment.Center) {
-                    when {feed.error.isNotEmpty()->TextButton(onClick={scope.launch{feed.load()}}){Text("${feed.error} · ${if(view.startsWith("my:"))"重试"else"点击重试"}")};feed.busy->CircularProgressIndicator();feed.more->TextButton(onClick={scope.launch{feed.load()}}){Text("加载更多")};!view.startsWith("my:")->Text("已显示全部内容")}
+                    when {feed.error.isNotEmpty()->TextButton(onClick={scope.launch{feed.load()}}){Text("${feed.error} · ${if(view.startsWith("my:"))"重试"else"点击重试"}")};pulling->Unit;feed.busy->CircularProgressIndicator();feed.more->TextButton(onClick={scope.launch{feed.load()}}){Text("加载更多")};!view.startsWith("my:")->Text("已显示全部内容")}
                 }
             }
         }

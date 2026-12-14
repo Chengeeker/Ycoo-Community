@@ -8,7 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import dev.chengeeker.refresh.ReadingRefresh
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.platform.*
@@ -25,8 +25,9 @@ import org.json.JSONObject
     var posts by remember {mutableStateOf(emptyList<JSONObject>())};var thread by remember {mutableStateOf(JSONObject())};var fid by remember {mutableStateOf("")}
     var purchaseRequired by remember {mutableStateOf(false)};var busy by remember {mutableStateOf(false)};var error by remember {mutableStateOf("")};var retryRefresh by remember {mutableStateOf(false)};var page by remember {mutableIntStateOf(0)};var more by remember {mutableStateOf(true)}
     val scope=rememberCoroutineScope();val ticket=site.epoch;val state=rememberLucentListState();val clipboard=LocalClipboardManager.current;val context=LocalContext.current
-    suspend fun load(refresh:Boolean=false) {
-        if(busy)return;busy=true;error=""
+    var pulling by remember(tid) { mutableStateOf(false) }
+    suspend fun load(refresh:Boolean=false, fromPull:Boolean=false) {
+        if(busy)return;busy=true;pulling=fromPull;error=""
         try {coroutineScope {
             val p=if(refresh)1 else page+1
             val supplemental=async {try {site.request("/forum.php?mod=viewthread&tid=$tid&page=$p&mobile=2")}catch(e:Exception){if(e is CancellationException)throw e;null}}
@@ -41,7 +42,7 @@ import org.json.JSONObject
             if(p==1)purchaseRequired=requiresPurchase
             posts=((if(refresh)emptyList()else posts)+batch).distinctBy {it.optString("pid")};page=p;more=p*v.optInt("ppp",20)<thread.optInt("replies")+1
             site.remember(Topic(tid,thread.text("subject"),thread.text("author"),thread.optString("authorid"),fid=fid))
-        }}catch(e:Exception){if(e is CancellationException)throw e;retryRefresh=refresh;error=e.message.orEmpty()}finally{busy=false}
+        }}catch(e:Exception){if(e is CancellationException)throw e;retryRefresh=refresh;error=e.message ?: "加载失败"}finally{busy=false;pulling=false}
     }
     fun compose(post:JSONObject?=null) {
         if(!site.loggedIn){nav.loginThen("editor:$fid:$tid:${post?.optString("pid").orEmpty()}");return};val pid=post?.optString("pid").orEmpty()
@@ -62,8 +63,17 @@ import org.json.JSONObject
         }}
     }
     Column(Modifier.fillMaxSize()) {
-        PullToRefreshBox(busy&&posts.isNotEmpty(),{scope.launch{load(true)}},Modifier.weight(1f)) {
-            if(posts.isEmpty()&&busy)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+        val active = LocalPageActive.current
+        ReadingRefresh(
+            isRefreshing = pulling,
+            onRefresh = tap { scope.launch { load(refresh=true, fromPull=true) } },
+            modifier = Modifier.weight(1f),
+            topInset = LocalPageTop.current,
+            failed = error.isNotEmpty(),
+            enabled = active && !busy,
+            resetKey = if (active) tid else null,
+        ) {
+            if(posts.isEmpty()&&busy&&!pulling)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
             else LazyColumn(state=state,modifier=Modifier.smoothFeedTail(state),contentPadding=PaddingValues(start=12.dp,top=LocalPageTop.current+12.dp,end=12.dp,bottom=24.dp),verticalArrangement=Arrangement.Top) {
                 item {Column(Modifier.padding(start=4.dp,end=4.dp,bottom=16.dp)) {
                     Text(thread.text("subject"),style=MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.SemiBold));Spacer(Modifier.height(12.dp));Text("${thread.text("views")} 阅读 · ${thread.text("replies")} 回复",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -102,7 +112,7 @@ import org.json.JSONObject
                     if(hasForumFileAttachment(p,locked))TextButton(onClick=tap{nav.open("web:$ORIGIN/forum.php?mod=redirect&goto=findpost&ptid=$tid&pid=${p.optString("pid")}&mobile=2")}){Icon(Icons.Rounded.Attachment,null);Text("查看原站附件")}
                 }}}
                 if(error.isNotEmpty())item{Failure(error,{scope.launch{load(retryRefresh)}})}
-                item {Box(Modifier.fillMaxWidth().padding(12.dp),contentAlignment=Alignment.Center){if(busy)CircularProgressIndicator()else if(more)TextButton(onClick={scope.launch{load()}}){Text("加载更多回复")}else Text("已显示全部可见内容",style=MaterialTheme.typography.bodySmall)}}
+                item {Box(Modifier.fillMaxWidth().padding(12.dp),contentAlignment=Alignment.Center){if(pulling)Unit else if(busy)CircularProgressIndicator()else if(more)TextButton(onClick={scope.launch{load()}}){Text("加载更多回复")}else Text("已显示全部可见内容",style=MaterialTheme.typography.bodySmall)}}
             }
         }
         Surface {Button(onClick=tap{compose()},modifier=Modifier.fillMaxWidth().navigationBarsPadding().padding(start=16.dp,top=8.dp,end=16.dp,bottom=8.dp)){Icon(Icons.Rounded.Reply,null);Spacer(Modifier.width(8.dp));Text("回复帖子")}}

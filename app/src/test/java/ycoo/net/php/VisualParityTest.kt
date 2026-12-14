@@ -125,12 +125,67 @@ class VisualParityTest {
         assertEquals(tabs.first().boundsInRoot.width,tabs.last().boundsInRoot.width,1f)
         capture("tasks-dark-large-parity")
     }
+    private fun checkPagePull(row: String, fixedHeader: String) {
+        rule.waitUntil(5000) { rule.onAllNodesWithText(row).fetchSemanticsNodes().isNotEmpty() }
+        val item = rule.onNodeWithText(row)
+        val header = rule.onNodeWithText(fixedHeader)
+        val start = item.getUnclippedBoundsInRoot().top
+        val headerBounds = header.getUnclippedBoundsInRoot()
+        rule.mainClock.autoAdvance = false
+        try {
+            item.performTouchInput {
+                down(center)
+                repeat(4) { moveBy(androidx.compose.ui.geometry.Offset(0f, 44f), delayMillis=24L) }
+            }
+            rule.mainClock.advanceTimeBy(96)
+            assertTrue(item.getUnclippedBoundsInRoot().top > start)
+            assertEquals(headerBounds, header.getUnclippedBoundsInRoot())
+            rule.onNodeWithText("下拉刷新").assertExists()
+            item.performTouchInput { up() }
+            rule.mainClock.advanceTimeBy(700)
+            assertEquals(start.value, item.getUnclippedBoundsInRoot().top.value, 1f)
+            rule.onNodeWithText("正在刷新...").assertDoesNotExist()
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun forumPullLeavesItsFilterRowInPlace() {
+        val site = site()
+        mock(site) { "" }
+        site.feed("forum:42:").apply {
+            topics = listOf(Topic("1", "Sample topic"))
+            more = false
+        }
+        val nav = Nav()
+        activity.setContent { OriginalTheme(site) { PageFrame(site, nav, "forum:42", 0, {}) } }
+        checkPagePull("Sample topic", "全部")
+    }
+
+    @Test fun threadPullLeavesThePageTitleInPlace() {
+        val site = site()
+        mock(site) { url -> if (url.encodedPath.contains("/api/"))
+            """{"Variables":{"thread":{"tid":"42","subject":"Sample thread"},"postlist":[]}}""" else "" }
+        val nav = Nav()
+        activity.setContent { OriginalTheme(site) { PageFrame(site, nav, "thread:42", 0, {}) } }
+        checkPagePull("Sample thread", "帖子详情")
+    }
+
+    @Test fun signPullLeavesRankingTabsInPlace() {
+        val site = site()
+        mock(site) { url -> if (url.encodedPath.contains("k_misign"))
+            "<ul class='comiis_qdinfo'><li>Sample status</li></ul>" else "<div>Rankings</div>" }
+        val nav = Nav()
+        activity.setContent { OriginalTheme(site) { PageFrame(site, nav, "native:/k_misign-sign.html", 0, {}) } }
+        checkPagePull("Sample status", "今日榜")
+    }
+
     @Test fun profileTabsStayBelowTheCoverAndPinAtTheToolbar() {
         val site=site()
         mock(site){url->if(url.encodedPath.contains("/api/"))"""{"Variables":{"space":{"uid":"12","username":"测试用户","views":"123","following":"45","follower":"67","group":{"grouptitle":"会员"}}}}"""else "<div class='comiis_space_profile'><li><span>用户ID</span><b class='profile_rs'>12</b></li></div>"}
         val nav=Nav()
         activity.setContent{OriginalTheme(site){PageFrame(site,nav,"profile:12",0,{})}}
-        rule.waitUntil(5000){rule.onAllNodesWithText("测试用户").fetchSemanticsNodes().isNotEmpty()}
+        checkPagePull("测试用户", "个人主页")
         assertTrue(rule.onNodeWithText("资料").getUnclippedBoundsInRoot().top>rule.onNodeWithText("测试用户").getUnclippedBoundsInRoot().bottom)
         assertEquals(Color.White,layout("会员").layoutInput.style.color)
         capture("profile-dark-parity")

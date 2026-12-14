@@ -8,7 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import dev.chengeeker.refresh.ReadingRefresh
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
@@ -29,7 +29,7 @@ import org.json.JSONObject
     var qr by remember {mutableStateOf(false)};var medal by remember {mutableStateOf<JSONObject?>(null)};val scope=rememberCoroutineScope();val clipboard=LocalClipboardManager.current
     val kind=listOf("profile","thread","blog","album")[tab];val key=if(tab==1)"thread-$threadType"else kind
     fun path(section:String,type:String?=null)=site.url("/home.php",mapOf("mod" to "space","uid" to uid,"do" to section,"view" to "me","from" to "space","mobile" to "2")+(type?.let {mapOf("type" to it)} ?: emptyMap()))
-    suspend fun load() {if(loading)return;loading=true;error="";try {user=site.userProfile(uid)}catch(e:Exception){if(e is CancellationException)throw e;error=e.message.orEmpty()}finally{loading=false}}
+    suspend fun load() {if(loading)return;loading=true;error="";try {user=site.userProfile(uid)}catch(e:Exception){if(e is CancellationException)throw e;error=e.message ?: "加载失败"}finally{loading=false}}
     suspend fun loadContent(refresh:Boolean=false) {
         val k=key;val section=kind;val type=threadType;val profile=user ?: return
         if(section=="profile"||contentBusy[k]==true)return
@@ -67,7 +67,18 @@ import org.json.JSONObject
             val list=rememberLucentListState()
             val profileBackdrop=rememberBackdrop()
             val tabHeight=maxOf(52.dp,with(LocalDensity.current){12.sp.toDp()}*1.2f+24.dp)
-            PullToRefreshBox(isRefreshing=loading,onRefresh={scope.launch{load();if(kind!="profile")loadContent(true)}},modifier=Modifier.weight(1f)) {
+            // This column already consumes LocalPageTop. The sticky tab row must move
+            // with its placeholder underneath the cover rather than the fixed toolbar.
+            val active = LocalPageActive.current
+            val fetching = loading || contentBusy[key] == true
+            ReadingRefresh(
+                isRefreshing = fetching,
+                onRefresh = tap { scope.launch { load(); if (kind != "profile") loadContent(true) } },
+                modifier = Modifier.weight(1f),
+                enabled = active && !acting && !fetching,
+                failed = error.isNotEmpty() || contentErrors[key] != null || login[key] == true,
+                resetKey = if (active) uid to key else null,
+            ) {
                 LazyColumn(state=list,modifier=Modifier.recordBackdrop(profileBackdrop),contentPadding=PaddingValues(bottom=24.dp)) {
                     item {Box(Modifier.fillMaxWidth().heightIn(min=224.dp)) {
                         Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.primaryContainer)){if(u.cover.isNotEmpty())SiteImage(u.cover,null,Modifier.fillMaxSize())}
