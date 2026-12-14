@@ -1,5 +1,7 @@
 package ycoo.net.php
 
+import dev.chengeeker.glass.controlLens
+import dev.chengeeker.glass.currentGlass
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -281,7 +283,12 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
         fun pivot(value:Float):Float{val u=(value/(20*density)).coerceIn(-1f,1f);val a=abs(u);return .5f-sign(u)*a*a*(3-2*a)*.5f}
         transformOrigin=TransformOrigin(pivot(d.x),pivot(d.y));translationX=d.x*.15f;translationY=d.y*.15f
     }.then(interaction).semantics{contentDescription=label;role=Role.Button;if(enabled)onClick{action();true}},contentAlignment=Alignment.Center){
-        if(liquid)Box(Modifier.fillMaxSize().clip(CircleShape).backdrop(2.dp,GlassStyle(Color(0x66000000),thickness=32f,refractive=1.24f,chromatic=.025f,dark=true)))
+        val custom = currentGlass()
+        val backdrop = LocalBackdrop.current
+        if (custom != null && backdrop != null) {
+            val page = remember(backdrop) { NavigationBackdrop(backdrop.layer, { backdrop.origin }, Color.Black) }
+            Box(Modifier.fillMaxSize().controlLens(custom, page, Color(0x66000000)))
+        } else Box(Modifier.fillMaxSize().clip(CircleShape).backdrop(2.dp,GlassStyle(Color(0x66000000),thickness=32f,refractive=1.24f,chromatic=.025f,dark=true)))
         Icon(icon,null,Modifier.size(22.dp),tint=Color.White)
     }
 }

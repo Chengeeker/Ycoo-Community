@@ -1,5 +1,6 @@
 package ycoo.net.php
 
+import dev.chengeeker.glass.currentGlass
 import android.os.Bundle
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -203,9 +204,9 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
     }
 }
 
-@Composable fun FrostedHeader(modifier: Modifier = Modifier, color:Color=LocalHeaderColor.current, materialAlpha:Float=.45f, glass: Modifier? = null, content: @Composable ColumnScope.() -> Unit) {
+@Composable fun FrostedHeader(modifier: Modifier = Modifier, color:Color=LocalHeaderColor.current, materialAlpha:Float=.45f, glass: Modifier? = null, blur: Float = 20f, content: @Composable ColumnScope.() -> Unit) {
     if (glass != null) { Column(modifier.fillMaxWidth().then(glass), content = content); return }
-    Column(modifier.fillMaxWidth().backdrop(20.dp)
+    Column(modifier.fillMaxWidth().backdrop(blur.dp)
         .background(color.copy(alpha=materialAlpha))
         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha=.95f),color.copy(alpha=0f))))) {
         content()
@@ -284,6 +285,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
         }
         if(!route.startsWith("web:")&&!route.startsWith("video:")) FrostedHeader(
             modifier = Modifier.readingSlide(readingBars, top = true),
+            blur = if (glass && android.os.Build.VERSION.SDK_INT < 33) currentGlass()?.blur ?: 20f else 20f,
             glass = readingHeaderGlass(backdrop.layer, { backdrop.origin }, MaterialTheme.colorScheme.background, glass,
                 site.prefs.getBoolean("translucentNavigationGlass", false)),
         ) {
