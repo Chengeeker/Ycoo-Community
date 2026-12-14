@@ -19,6 +19,7 @@ import kotlinx.coroutines.*
 
 class Backdrop(val layer:GraphicsLayer) {
     var coordinates: LayoutCoordinates? = null
+    internal var galleryHeader: LayoutCoordinates? = null
     var origin=Offset.Zero
     var frame=0L
     var recording=false

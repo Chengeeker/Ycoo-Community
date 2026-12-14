@@ -71,7 +71,11 @@ class MainActivity : ComponentActivity() {
         require(images.isNotEmpty())
         val previous=gallery
         val next=GallerySession(images,initial,previews,origins,coverOrigin,source,decoded)
-        if(previous?.closing==true&&source!=null&&source===previous.source&&initial==previous.current)next.resumed=previous.snapshot?.invoke()
+        if (previous?.closing == true && source != null && source === previous.source &&
+            initial == previous.current && previous.anchor != null && next.anchor != null) {
+            next.resumed = previous.snapshot?.invoke()
+            if (next.resumed != null) next.hasFlightImage = true
+        }
         gallery=next;return next
     }
     var refresh: (() -> Unit)? = null
@@ -284,7 +288,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
             }
         }
         if(!route.startsWith("web:")&&!route.startsWith("video:")) FrostedHeader(
-            modifier = Modifier.readingSlide(readingBars, top = true),
+            modifier = Modifier.readingSlide(readingBars, top = true).galleryHeader(),
             blur = if (glass && android.os.Build.VERSION.SDK_INT < 33) currentGlass()?.blur ?: 20f else 20f,
             glass = readingHeaderGlass(backdrop.layer, { backdrop.origin }, MaterialTheme.colorScheme.background, glass,
                 site.prefs.getBoolean("translucentNavigationGlass", false)),

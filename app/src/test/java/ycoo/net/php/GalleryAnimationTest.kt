@@ -60,6 +60,23 @@ class GalleryAnimationTest {
         val middle=galleryReturnFrame(start,origin,true,.5f)
         assertEquals(Rect(-105f,85f,395f,335f),middle.plane)
     }
+    @Test fun headerOnlyClipsTheViewportAndPreservesCoverAndFitPlanes() {
+        val image = bitmap(android.graphics.Color.RED)
+        val full = Rect(0f, 0f, 400f, 800f)
+        val source = Rect(20f, 40f, 120f, 140f)
+        val bar = Rect(0f, 0f, 400f, 90f)
+        val anchor = galleryAnchor(source, source, bar)!!
+        val start = GalleryFlightFrame(image, full, Rect(-160f, 170f, 640f, 570f))
+        val cropped = start.returnTo(anchor, true, 0f, null)
+        assertEquals(source, cropped.viewport)
+        assertEquals(Rect(20f, 90f, 120f, 140f), cropped.clip)
+        assertEquals(Rect(-50f, 0f, 150f, 100f), cropped.plane)
+        assertEquals(Rect(0f, 25f, 100f, 75f), start.returnTo(anchor, false, 0f, null).plane)
+        val interrupted = start.returnTo(anchor, true, .35f, null)
+        assertEquals(interrupted, interrupted.returnTo(anchor, true, 1f, null))
+        assertNull(GalleryOrigins(null).anchor(0))
+    }
+
     @Test fun retainedPreviewStaysOpaqueInFlightAndReentryContinuesFromTheClosingFrame(){
         val app=ApplicationProvider.getApplicationContext<Application>()
         app.getSharedPreferences("compose.v1",0).edit().clear().putBoolean("imported",true).commit()

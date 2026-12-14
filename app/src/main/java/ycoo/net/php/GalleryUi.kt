@@ -54,14 +54,29 @@ class GallerySession(images:List<String>,val initial:Int,val previews:List<Strin
     val decoded=decoded.toList().toMutableStateMap()
     val sourceImages=decoded.toMap()
     val openingImage=decoded[initial]
+    internal fun anchorFor(index: Int): GalleryAnchor? =
+        if (source is GalleryOrigins) source.anchor(index)
+        else origins[index]?.let { galleryAnchor(it, it, null) }
+
+    internal var anchor by mutableStateOf(anchorFor(initial))
+    internal var hasFlightImage by mutableStateOf(openingImage != null)
     var resumed:GalleryFlightFrame?=null
     var snapshot:(()->GalleryFlightFrame?)?=null
 }
 fun Modifier.gallerySource(nav:Nav,source:Any,index:Int)=graphicsLayer {
     val gallery=nav.gallery
-    alpha=if(gallery?.source===source&&gallery.flying&&gallery.current==index)0f else 1f
+    val cover = gallery?.takeIf {
+        it.source === source && it.flying && it.current == index && it.hasFlightImage
+    }?.anchor
+    showGallerySource(cover)
 }
-data class GalleryFlightFrame(val bitmap:ImageBitmap,val viewport:Rect,val plane:Rect,val opacity:Float=1f)
+data class GalleryFlightFrame(
+    val bitmap: ImageBitmap,
+    val viewport: Rect,
+    val plane: Rect,
+    val opacity: Float = 1f,
+    val clip: Rect = viewport,
+)
 fun nextGalleryZoom(current:Float,longImage:Boolean)=if(current<=1.05f){if(longImage)3.5f else 2.5f}else if(current<=3.6f)6f else 1f
 fun galleryHeroProgress(progress:Float,closing:Boolean):Float = if(closing)1f-FastOutSlowInEasing.transform(1f-progress)else FastOutSlowInEasing.transform(progress)
 fun galleryImagePlane(image:Size,viewport:Size,cover:Boolean=false,zoom:Float=1f,offset:Offset=Offset.Zero):Rect {
@@ -75,13 +90,19 @@ fun galleryReturnSize(image:Size,origin:Size,viewport:Size,progress:Float,zoom:F
 fun galleryReturnFrame(start:GalleryFlightFrame,origin:Rect,cover:Boolean,progress:Float,targetImage:Size?=null):GalleryFlightFrame {
     val viewport=androidx.compose.ui.geometry.lerp(origin,start.viewport,progress)
     val pixels=Size(start.bitmap.width.toFloat(),start.bitmap.height.toFloat())
-    val plane=if(cover)androidx.compose.ui.geometry.lerp(galleryImagePlane(targetImage ?: pixels,origin.size,true),start.plane,progress)
-        else if(progress==1f)start.plane else {
-            // ExtendedImage's contain shuttle retains zoom and recentres on a new layout.
-            val zoom=start.plane.width/galleryImagePlane(pixels,start.viewport.size).width
-            galleryImagePlane(pixels,viewport.size,zoom=zoom)
-        }
+    val target = galleryImagePlane(targetImage ?: pixels, origin.size, cover)
+    val plane = androidx.compose.ui.geometry.lerp(target, start.plane, progress)
     return GalleryFlightFrame(start.bitmap,viewport,plane)
+}
+
+internal fun GalleryFlightFrame.returnTo(
+    target: GalleryAnchor,
+    cover: Boolean,
+    progress: Float,
+    targetImage: Size?,
+): GalleryFlightFrame {
+    val frame = galleryReturnFrame(this, target.bounds, cover, progress, targetImage)
+    return frame.copy(clip = target.clipTo(clip, progress))
 }
 fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offset {
     if(image.width<=0||image.height<=0)return Offset.Zero
@@ -103,32 +124,58 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
     var currentScale by remember{mutableFloatStateOf(1f)};var currentOffset by remember{mutableStateOf(Offset.Zero)}
     var returnStart by remember{mutableStateOf<GalleryFlightFrame?>(null)};var returnOpacity by remember{mutableFloatStateOf(1f)}
     val reduced=android.provider.Settings.Global.getFloat(context.contentResolver,android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f
-    LaunchedEffect(session.closing){if(!session.closing){progress.animateTo(1f,tween(if(reduced)0 else 330,easing=LinearEasing));session.flying=false}}
+    LaunchedEffect(session.closing) {
+        if (!session.closing) {
+            progress.animateTo(1f,tween(if(reduced)0 else 330,easing=LinearEasing))
+            if (!session.closing) session.flying = false
+        }
+    }
     fun save(){if(saving)return;saving=true;val url=session.images[pager.currentPage];scope.launch{try{saveGalleryImage(context,site,url);site.status="图片已保存至相册"}catch(e:Exception){if(e is CancellationException)throw e;site.status="保存失败：${e.message}"}finally{saving=false}}}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){allowed->if(allowed)save()else site.status="未授予相册写入权限"}
     val controls by animateFloatAsState(if(chrome&&!sliding&&!session.closing&&!session.flying)1f else 0f,tween(140),label="gallery controls")
     CompositionLocalProvider(LocalBackdrop provides backdrop){BoxWithConstraints(Modifier.fillMaxSize()) {
         val full=Rect(0f,0f,constraints.maxWidth.toFloat(),constraints.maxHeight.toFloat())
         val galleryTick=tap({},androidx.compose.ui.hapticfeedback.HapticFeedbackType.KeyboardTap)
-        val origin=session.origins[pager.currentPage] ?: full
-        val hasHero=session.origins.containsKey(pager.currentPage)
+        val anchor = session.anchor
+        val origin = anchor?.bounds ?: full
+        val hasHero = anchor != null && session.hasFlightImage
         fun frame():GalleryFlightFrame? {
-            if(session.closing)return returnStart?.let{galleryReturnFrame(it,origin,session.coverOrigin,galleryHeroProgress(returning.value,true),session.sourceImages[pager.currentPage]?.let{image->Size(image.width.toFloat(),image.height.toFloat())}).copy(opacity=returnOpacity*returning.value)}
+            if (session.closing) return returnStart?.let { start ->
+                val t = galleryHeroProgress(returning.value, true)
+                val target = session.sourceImages[session.current]?.let { Size(it.width.toFloat(), it.height.toFloat()) }
+                val landing = session.anchor ?: return null
+                start.returnTo(landing, session.coverOrigin, t, target).copy(opacity = returnOpacity * returning.value)
+            }
             val bitmap=(if(progress.value<1f)session.resumed?.bitmap ?: session.openingImage else null) ?: session.decoded[pager.currentPage] ?: return null
             val pixels=Size(bitmap.width.toFloat(),bitmap.height.toFloat())
             val t=galleryHeroProgress(progress.value,false)
-            val rect=androidx.compose.ui.geometry.lerp(session.resumed?.viewport ?: origin,full,t)
+            val resumed = session.resumed?.takeIf { progress.value < 1f }
+            val rect=androidx.compose.ui.geometry.lerp(resumed?.viewport ?: origin,full,t)
             val shrink=(1-abs(slide)/(full.width/2)).coerceAtLeast(.8f)
             val visible=Rect(rect.center+Offset(slide,0f)-Offset(rect.width*shrink/2,rect.height*shrink/2),rect.size*shrink)
-            val plane=session.resumed?.takeIf{progress.value<1f}?.let{androidx.compose.ui.geometry.lerp(it.plane,galleryImagePlane(pixels,full.size),t)}
-                ?: galleryImagePlane(pixels,visible.size,zoom=currentScale,offset=currentOffset*shrink)
-            return GalleryFlightFrame(bitmap,visible,plane,((session.resumed?.opacity ?: 0f)*(1-progress.value)+progress.value)*(1-abs(slide)/(full.width/2)).coerceIn(0f,1f))
+            val plane = when {
+                resumed != null -> androidx.compose.ui.geometry.lerp(resumed.plane, galleryImagePlane(pixels,full.size), t)
+                session.coverOrigin && t < 1f -> androidx.compose.ui.geometry.lerp(
+                    galleryImagePlane(pixels, origin.size, cover = true), galleryImagePlane(pixels, full.size), t
+                )
+                else -> galleryImagePlane(pixels,visible.size,zoom=currentScale,offset=currentOffset*shrink)
+            }
+            val clip = when {
+                resumed != null -> GalleryAnchor(resumed.viewport, resumed.clip,
+                    (resumed.clip.top - resumed.viewport.top).coerceAtLeast(0f)).clipTo(full, t)
+                t < 1f && anchor != null -> anchor.clipTo(full, t)
+                else -> visible
+            }
+            return GalleryFlightFrame(bitmap,visible,plane,((session.resumed?.opacity ?: 0f)*(1-progress.value)+progress.value)*(1-abs(slide)/(full.width/2)).coerceIn(0f,1f),clip)
         }
         val latestFrame by rememberUpdatedState(::frame)
         DisposableEffect(session){session.snapshot={latestFrame()};onDispose{session.snapshot=null}}
         fun close(){
             if(session.closing)return
             returnStart=frame();returnOpacity=returnStart?.opacity ?: progress.value
+            session.current = pager.currentPage
+            session.anchor = session.anchorFor(session.current)
+            session.hasFlightImage = returnStart != null
             session.flying=true;session.closing=true
             scope.launch{ returning.animateTo(0f,tween(if(reduced)0 else 200,easing=LinearEasing));if(nav.gallery===session)nav.gallery=null }
         }
@@ -154,7 +201,7 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
                 key(index){var scale by remember{mutableFloatStateOf(1f)};var offset by remember{mutableStateOf(Offset.Zero)};var dimensions by remember{mutableStateOf(Size.Zero)};var loaded by remember{mutableStateOf(false)};var failed by remember{mutableStateOf(false)};var retry by remember{mutableIntStateOf(0)};var animation by remember{mutableStateOf<Job?>(null)}
                     val transformState=rememberTransformableState{zoom,pan,_->animation?.cancel();scale=(scale*zoom).coerceIn(1f,8f);offset=clampGalleryOffset(offset+pan,scale,full.size,dimensions)}
                     val pageScale=scale;val pageOffset=offset
-                    SideEffect{if(index==pager.currentPage){zoomed=pageScale>1.01f;currentScale=pageScale;currentOffset=pageOffset;session.current=index}}
+                    SideEffect{if(!session.closing&&index==pager.currentPage){zoomed=pageScale>1.01f;currentScale=pageScale;currentOffset=pageOffset;session.current=index}}
                     val gestures=if(session.flying)Modifier else Modifier.transformable(transformState,canPan={scale>1.01f}).pointerInput(session,index){detectTapGestures(
                         onTap={point->if(point.x>=size.width/3f&&point.x<size.width*2/3f)chrome=!chrome else close()},
                         onDoubleTap={point->galleryTick();val target=nextGalleryZoom(scale,dimensions.height/dimensions.width.coerceAtLeast(1f)>2);val begin=scale;val start=offset;animation?.cancel();animation=scope.launch{animate(begin,target,animationSpec=tween(260,easing=CubicBezierEasing(.215f,.61f,.355f,1f))){value,_->scale=value;offset=clampGalleryOffset(start*value/begin+(Offset(size.width/2f,size.height/2f)-point)*(value/begin-1),value,full.size,dimensions)}}}
@@ -181,7 +228,8 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
             if(hasHero&&session.flying)Canvas(Modifier.fillMaxSize().testTag("gallery-flight")) {
                 frame()?.let{flight->
                     val rect=flight.viewport;val plane=flight.plane
-                    clipRect(rect.left,rect.top,rect.right,rect.bottom){translate(rect.left,rect.top){
+                    val clip = flight.clip.intersect(rect)
+                    if (!clip.isEmpty) clipRect(clip.left,clip.top,clip.right,clip.bottom){translate(rect.left,rect.top){
                         drawContext.canvas.nativeCanvas.drawBitmap(flight.bitmap.asAndroidBitmap(),null,android.graphics.RectF(plane.left,plane.top,plane.right,plane.bottom),flightPaint)
                     }}
                 }

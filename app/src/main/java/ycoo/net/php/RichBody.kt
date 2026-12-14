@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -151,20 +150,21 @@ fun fitBodyImage(image:androidx.compose.ui.geometry.Size,maxWidth:Float):android
     val parts=remember(source){bodyParts(source)}
     fun flatten(parts:List<BodyPart>):List<BodyPart> = parts.flatMap{if(it.children!=null)flatten(it.children)else listOf(it)}
     val images=remember(parts){flatten(parts).filter{it.image.isNotEmpty()}}
-    val gallerySource=remember(source){Any()}
+    val page = LocalBackdrop.current
+    val gallerySource=remember(source,page){GalleryOrigins(page)}
     val decoded=remember(source){mutableMapOf<Int,androidx.compose.ui.graphics.ImageBitmap>()}
-    val origins=remember(source){mutableMapOf<Int,androidx.compose.ui.geometry.Rect>()}
     @Composable fun Render(list:List<BodyPart>,compact:Boolean=false){Column(verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 8.dp)) {
         for(part in list) when{
             part.children!=null->Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceContainerHighest,border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),modifier=Modifier.fillMaxWidth()){Box(Modifier.padding(if(part.copyright)10.dp else 12.dp)){Render(part.children,compact=part.copyright)}}
             part.image.isNotEmpty()->{
+                val imageIndex = images.indexOfFirst { it === part }
                 var imageSize by remember(part.preview){mutableStateOf(androidx.compose.ui.geometry.Size.Zero)};var loading by remember(part.preview){mutableStateOf(true)};var failed by remember(part.preview){mutableStateOf(false)}
                 BoxWithConstraints(Modifier.fillMaxWidth()){
                     val fitted=fitBodyImage(imageSize,maxWidth.value)
                     val height=if(loading)100.dp else if(failed)80.dp else fitted.height.dp
                     val width=if(loading||failed)maxWidth else fitted.width.dp
-                    Box(Modifier.width(width).height(height).onGloballyPositioned{origins[images.indexOf(part)]=androidx.compose.ui.geometry.Rect(it.positionInRoot(),androidx.compose.ui.geometry.Size(it.size.width.toFloat(),it.size.height.toFloat()))}.clip(RoundedCornerShape(12.dp)).clickable(onClick=tap{if(followImageLinks&&part.link!=null)nav.route(part.link)else nav.showGallery(images.map{it.image},images.indexOf(part),images.map{it.preview},origins.toMap(),coverOrigin=false,source=gallerySource,decoded=decoded.toMap())}),contentAlignment=Alignment.Center){
-                        AsyncImage(imageRequest(part.preview),"查看图片",Modifier.fillMaxSize().gallerySource(nav,gallerySource,images.indexOf(part)),contentScale=ContentScale.Fit,onSuccess={s->(s.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let{bitmap->decoded[images.indexOf(part)]=bitmap.asImageBitmap()};imageSize=androidx.compose.ui.geometry.Size(s.result.drawable.intrinsicWidth.toFloat(),s.result.drawable.intrinsicHeight.toFloat());loading=false;failed=false},onError={loading=false;failed=true})
+                    Box(Modifier.width(width).height(height).onGloballyPositioned{gallerySource.track(imageIndex,it)}.clip(RoundedCornerShape(12.dp)).clickable(onClick=tap{if(followImageLinks&&part.link!=null)nav.route(part.link)else nav.showGallery(images.map{it.image},imageIndex,images.map{it.preview},coverOrigin=false,source=gallerySource,decoded=decoded.toMap())}),contentAlignment=Alignment.Center){
+                        AsyncImage(imageRequest(part.preview),"查看图片",Modifier.fillMaxSize().gallerySource(nav,gallerySource,imageIndex),contentScale=ContentScale.Fit,onSuccess={s->(s.result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let{bitmap->decoded[imageIndex]=bitmap.asImageBitmap()};imageSize=androidx.compose.ui.geometry.Size(s.result.drawable.intrinsicWidth.toFloat(),s.result.drawable.intrinsicHeight.toFloat());loading=false;failed=false},onError={loading=false;failed=true})
                         if(loading)CircularProgressIndicator()else if(failed)Text("图片加载失败 · 点击重试查看")
                     }
                 }

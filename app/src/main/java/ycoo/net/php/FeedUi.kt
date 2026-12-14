@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -57,13 +56,13 @@ import org.json.JSONObject
 
 @Composable fun TopicRow(site:Site,topic:Topic,nav:Nav,followed:Boolean=false) {
     val s=MaterialTheme.colorScheme; val dark=LocalDark.current
-    val origins=remember(topic.id){mutableMapOf<Int,androidx.compose.ui.geometry.Rect>()}
-    val gallerySource=remember(topic.id,topic.images){Any()}
+    val page = LocalBackdrop.current
+    val gallerySource=remember(topic.id,topic.images,page){GalleryOrigins(page)}
     val decoded=remember(topic.id,topic.images){mutableMapOf<Int,androidx.compose.ui.graphics.ImageBitmap>()}
     val previews=remember(topic.id,topic.images){topic.images.toMutableStateList()};val scope=rememberCoroutineScope()
     fun openImage(index:Int){
         if(nav.gallery?.closing==false)return
-        val session=nav.showGallery(previews.toList(),index,previews.toList(),origins.toMap(),source=gallerySource,decoded=decoded.toMap())
+        val session=nav.showGallery(previews.toList(),index,previews.toList(),source=gallerySource,decoded=decoded.toMap())
         scope.launch {try{val originals=site.originals(topic.id);if(nav.gallery===session&&!session.closing)session.images=topic.images.mapIndexed {i,url->originals[thumbnailAid(url)] ?: previews[i]}}catch(e:Exception){if(e is CancellationException)throw e}}
     }
     val followColor=Color(if(dark)0xffffb45e else 0xff875000)
@@ -102,7 +101,7 @@ import org.json.JSONObject
                         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             row.forEach { index ->
                                 val cell=if(columns==1) Modifier.width(260.dp).aspectRatio(1f) else Modifier.weight(1f).aspectRatio(1f)
-                                TopicThumbnail(site,topic,index,cell.onGloballyPositioned{origins[index]=androidx.compose.ui.geometry.Rect(it.positionInRoot(),androidx.compose.ui.geometry.Size(it.size.width.toFloat(),it.size.height.toFloat()))},onSource={previews[index]=it},imageModifier=Modifier.gallerySource(nav,gallerySource,index),onDecoded={decoded[index]=it}) {openImage(index)}
+                                TopicThumbnail(site,topic,index,cell.onGloballyPositioned{gallerySource.track(index,it)},onSource={previews[index]=it},imageModifier=Modifier.gallerySource(nav,gallerySource,index),onDecoded={decoded[index]=it}) {openImage(index)}
                             }
                             repeat(columns-row.size){Spacer(Modifier.weight(1f))}
                         }
