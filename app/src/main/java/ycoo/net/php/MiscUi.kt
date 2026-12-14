@@ -32,13 +32,19 @@ import kotlinx.coroutines.*
         busy->CircularProgressIndicator()
         error.isNotEmpty()->Failure(error,{search()})
         rows.isEmpty()->Column(horizontalAlignment=Alignment.CenterHorizontally){Text("暂无结果");TextButton(onClick={nav.route("/search.php?mod=forum")}){Text("打开原站搜索")}}
-        else->LazyColumn(state = rememberLucentListState(), contentPadding=PaddingValues(12.dp)){items(rows,key={it.id}){TopicRow(site,it,nav)};if(next!=null)item{TextButton(onClick={search(true)},modifier=Modifier.fillMaxWidth()){Text("加载更多结果")}};item{TextButton(onClick={nav.route("/search.php?mod=forum")},modifier=Modifier.fillMaxWidth()){Text("更多搜索选项")}}}
+        else->{
+            val list=rememberLucentListState()
+            LazyColumn(state=list,modifier=Modifier.smoothFeedTail(list),contentPadding=PaddingValues(12.dp)){items(rows,key={it.id}){TopicRow(site,it,nav)};if(next!=null)item{TextButton(onClick={search(true)},modifier=Modifier.fillMaxWidth()){Text("加载更多结果")}};item{TextButton(onClick={nav.route("/search.php?mod=forum")},modifier=Modifier.fillMaxWidth()){Text("更多搜索选项")}}}
+        }
     }}
 }
 @Composable fun HistoryPage(site:Site,nav:Nav){
     var rows by remember{mutableStateOf(site.history())};var confirm by remember{mutableStateOf(false)}
     PageActions(nav){IconButton(onClick=tap{confirm=true}){Icon(Icons.Outlined.DeleteOutline,"清空历史")}}
-    if(rows.isEmpty())Box(Modifier.fillMaxSize().padding(top=LocalPageTop.current),contentAlignment=Alignment.Center){Text("还没有阅读记录")}else LazyColumn(state = rememberLucentListState(), contentPadding=PaddingValues(start=12.dp,top=LocalPageTop.current+12.dp,end=12.dp,bottom=12.dp)){items(rows,key={it.id}){TopicRow(site,it,nav)}}
+    if(rows.isEmpty())Box(Modifier.fillMaxSize().padding(top=LocalPageTop.current),contentAlignment=Alignment.Center){Text("还没有阅读记录")}else {
+        val list=rememberLucentListState()
+        LazyColumn(state=list,modifier=Modifier.smoothFeedTail(list),contentPadding=PaddingValues(start=12.dp,top=LocalPageTop.current+12.dp,end=12.dp,bottom=12.dp)){items(rows,key={it.id}){TopicRow(site,it,nav)}}
+    }
     if(confirm)OriginalDialog(onDismissRequest={confirm=false},title={Text("清空阅读历史？")},text={Text("只清除此设备上的阅读记录。")},dismissButton={TextButton(onClick={confirm=false}){Text("取消")}},confirmButton={Button(onClick={confirm=false;site.prefs.edit().remove("history.${site.uid}").apply();rows=emptyList()}){Text("清空")}})
 }
 @Composable fun LicensesPage(nav:Nav,selected:Int?=null){

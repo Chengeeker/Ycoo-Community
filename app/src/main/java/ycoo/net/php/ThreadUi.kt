@@ -64,7 +64,7 @@ import org.json.JSONObject
     Column(Modifier.fillMaxSize()) {
         PullToRefreshBox(busy&&posts.isNotEmpty(),{scope.launch{load(true)}},Modifier.weight(1f)) {
             if(posts.isEmpty()&&busy)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
-            else LazyColumn(state=state,contentPadding=PaddingValues(start=12.dp,top=LocalPageTop.current+12.dp,end=12.dp,bottom=24.dp),verticalArrangement=Arrangement.Top) {
+            else LazyColumn(state=state,modifier=Modifier.smoothFeedTail(state),contentPadding=PaddingValues(start=12.dp,top=LocalPageTop.current+12.dp,end=12.dp,bottom=24.dp),verticalArrangement=Arrangement.Top) {
                 item {Column(Modifier.padding(start=4.dp,end=4.dp,bottom=16.dp)) {
                     Text(thread.text("subject"),style=MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.SemiBold));Spacer(Modifier.height(12.dp));Text("${thread.text("views")} 阅读 · ${thread.text("replies")} 回复",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }}

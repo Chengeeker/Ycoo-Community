@@ -166,7 +166,7 @@ import org.json.JSONObject
     LaunchedEffect(list,feed) {snapshotFlow {list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset}.debounce(300).collect {feed.savePosition(it.first,it.second)}}
     LaunchedEffect(list,feed) {snapshotFlow {list.isScrollInProgress && list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let {it>=list.layoutInfo.totalItemsCount-3}==true}.collect {if(it && feed.topics.isNotEmpty() && feed.error.isEmpty())feed.load()}}
     PullToRefreshBox(isRefreshing=feed.busy && feed.topics.isNotEmpty(),onRefresh={scope.launch {feed.load(true)}},modifier=Modifier.fillMaxSize()) {
-        LazyColumn(state=list,modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(top=localTop+if(view.startsWith("following"))0.dp else 12.dp,bottom=LocalPageBottom.current)) {
+        LazyColumn(state=list,modifier=Modifier.fillMaxSize().smoothFeedTail(list),contentPadding=PaddingValues(top=localTop+if(view.startsWith("following"))0.dp else 12.dp,bottom=LocalPageBottom.current)) {
             if(feed.sections.isNotEmpty()) item {PortalSections(feed.sections,nav)}
             if(!view.startsWith("my:"))item {Spacer(Modifier.height(12.dp))}
             items(feed.topics,key={it.id}) {Box(Modifier.padding(horizontal=12.dp)) {TopicRow(site,it,nav,view=="following")}}
