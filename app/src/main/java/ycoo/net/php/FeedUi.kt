@@ -183,10 +183,17 @@ import org.json.JSONObject
         failed = feed.error.isNotEmpty(),
         resetKey = if (active) feed else null,
     ) {
-        LazyColumn(state=list,modifier=Modifier.fillMaxSize().smoothFeedTail(list),contentPadding=PaddingValues(top=localTop+if(view.startsWith("following"))0.dp else 12.dp,bottom=LocalPageBottom.current)) {
-            if(feed.sections.isNotEmpty()) item {PortalSections(feed.sections,nav)}
+        // Keep the whole viewport scrollable without scaling the 2:1 banner to tablet width.
+        val readingColumn = Modifier.widthIn(max = 720.dp).fillMaxWidth()
+        LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxSize().smoothFeedTail(list),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = PaddingValues(top=localTop+if(view.startsWith("following"))0.dp else 12.dp,bottom=LocalPageBottom.current),
+        ) {
+            if(feed.sections.isNotEmpty()) item {Box(readingColumn) {PortalSections(feed.sections,nav)}}
             if(!view.startsWith("my:"))item {Spacer(Modifier.height(12.dp))}
-            items(feed.topics,key={it.id}) {Box(Modifier.padding(horizontal=12.dp)) {TopicRow(site,it,nav,view=="following")}}
+            items(feed.topics,key={it.id}) {Box(readingColumn.padding(horizontal=12.dp)) {TopicRow(site,it,nav,view=="following")}}
             if(feed.topics.isEmpty())item {
                 Box(Modifier.fillMaxWidth().then(if(feed.sections.isEmpty())Modifier.fillParentMaxHeight()else Modifier.padding(24.dp)),contentAlignment=Alignment.Center) {
                     when {pulling->Unit;feed.busy->CircularProgressIndicator();feed.error.isNotEmpty()->Failure(feed.error,{scope.launch{feed.load(true)}});else->Text(if(view.startsWith("my:"))"暂无内容"else"暂无帖子")}
