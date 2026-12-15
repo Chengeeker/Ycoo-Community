@@ -16,8 +16,8 @@ android {
         applicationId = "ycoo.net.php"
         minSdk = 24
         targetSdk = 36
-        versionCode = 102
-        versionName = "2.0.19"
+        versionCode = 103
+        versionName = "2.1.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
@@ -46,6 +46,7 @@ dependencies {
     implementation("com.github.QWEA0:liquidglass:v2.0.11")
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.window:window:1.4.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")

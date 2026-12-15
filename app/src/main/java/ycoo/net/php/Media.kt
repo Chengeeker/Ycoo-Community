@@ -38,14 +38,17 @@ import kotlinx.coroutines.*
     var interaction by remember { mutableIntStateOf(0) }
     val qualityOptions = rememberVideoTrackChoices(player)
     var selectedQuality by remember(player) { mutableStateOf("自动") }
+    val previous = remember(activity) { activity?.requestedOrientation }
     DisposableEffect(activity) {
-        val previous = activity?.requestedOrientation
-        onDispose { if (previous != null) activity.requestedOrientation = previous }
+        onDispose { if (previous != null) activity?.requestedOrientation = previous }
     }
     fun rotate() {
         fullscreen = !fullscreen
-        activity?.requestedOrientation = if (fullscreen) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (activity != null && !activity.isInMultiWindowMode && activity.resources.configuration.smallestScreenWidthDp < 600) {
+            activity.requestedOrientation = if (fullscreen) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                else previous ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        controls = true
         interaction++
     }
     androidx.activity.compose.BackHandler(enabled = fullscreen) { rotate() }

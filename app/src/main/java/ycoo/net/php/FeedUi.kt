@@ -13,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
@@ -70,8 +72,11 @@ import org.json.JSONObject
     val profileClick = if (topic.uid.isNotBlank() && topic.uid != "0") {
         Modifier.clickable(onClick = tap { nav.open("profile:${topic.uid}") })
     } else Modifier
-    OriginalCard(Modifier.fillMaxWidth().padding(bottom=10.dp),radius=16.dp,elevation=0.dp) {
-        Column(Modifier.clickable(onClick=tap {if(nav.gallery?.closing!=false){site.remember(topic);nav.open("thread:${topic.id}")}}).padding(start=12.dp,top=12.dp,end=12.dp,bottom=8.dp)) {
+    val selectedTopic = LocalSelectedThread.current
+    val highlight = if (topic.id == selectedTopic) Modifier.border(2.dp, s.primary, RoundedCornerShape(16.dp))
+        .semantics { selected = true } else Modifier
+    OriginalCard(Modifier.fillMaxWidth().padding(bottom=10.dp).then(highlight),radius=16.dp,elevation=0.dp) {
+        Column(Modifier.clickable(onClick=tap {if(nav.gallery?.closing!=false && !nav.blockBack){site.remember(topic);nav.selectTopic(topic.id,selectedTopic)}}).padding(start=12.dp,top=12.dp,end=12.dp,bottom=8.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).then(profileClick),contentAlignment=Alignment.Center) {SiteAvatar(topic.uid,topic.author,40.dp,topic.avatar)}
                 Spacer(Modifier.width(6.dp))
@@ -88,6 +93,7 @@ import org.json.JSONObject
             }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment=Alignment.Top) {
+                if (topic.id == selectedTopic) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = s.primary)
                 if(topic.pinned) {Text("置顶",Modifier.padding(top=2.dp,end=6.dp).background(s.errorContainer,RoundedCornerShape(4.dp)).padding(horizontal=4.dp,vertical=1.dp),style=MaterialTheme.typography.labelSmall,color=s.onErrorContainer)}
                 Text(topic.title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium.copy(lineHeight=20.8.sp))
             }

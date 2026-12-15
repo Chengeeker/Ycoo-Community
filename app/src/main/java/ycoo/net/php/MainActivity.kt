@@ -25,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.*
@@ -47,8 +48,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Stable class Nav {
-    internal class Page(val route: String) {
-        val offset = Animatable(1f)
+    internal class Page(val route: String, opened: Boolean = false) {
+        val offset = Animatable(if (opened) 0f else 1f)
     }
 
     internal val pages = mutableStateListOf<Page>()
@@ -83,9 +84,20 @@ class MainActivity : ComponentActivity() {
     var selectRoot: ((Int) -> Unit)? = null
     val current get() = pages.lastOrNull()?.route.orEmpty()
     fun open(route: String) {
-        if (current == route) return
+        if (current == route || blockBack) return
         exiting = null
         pages.add(Page(route))
+    }
+    internal fun selectTopic(id: String, selected: String?) {
+        if (blockBack || id == selected) return
+        val threadIndex = pages.indexOfLast { it.route == "thread:$selected" }
+        if (selected != null && threadIndex >= 0 &&
+            (threadIndex == pages.lastIndex || threadIndex == pages.lastIndex - 1 && current.startsWith("editor:"))) {
+            // The editor persists drafts per account, thread and quoted post on disposal.
+            exiting = null
+            if (threadIndex != pages.lastIndex) pages.removeAt(pages.lastIndex)
+            pages[threadIndex] = Page("thread:$id", opened = true)
+        } else open("thread:$id")
     }
     fun back() {
         if (!blockBack && pages.isNotEmpty()) exiting = pages.removeAt(pages.lastIndex)
@@ -132,7 +144,11 @@ class MainActivity : ComponentActivity() {
         }
     }
     var tab by rememberSaveable(site.uid){mutableIntStateOf(site.prefs.getInt("tab.${site.uid}",0).coerceIn(0,3))}
-    fun setTab(i:Int){tab=i;site.prefs.edit().putInt("tab.${site.uid}",i).apply()}
+    fun setTab(i:Int){
+        if (nav.blockBack) return
+        if (nav.pages.isNotEmpty()) nav.clearPages()
+        tab=i;site.prefs.edit().putInt("tab.${site.uid}",i).apply()
+    }
     nav.selectRoot=::setTab
     LaunchedEffect(site.uid){nav.clearPages();nav.gallery=null;nav.download=null;nav.external=null;nav.afterLogin?.takeIf{site.loggedIn}?.let{nav.afterLogin=null;nav.open(if(it=="profile:0")"profile:${site.uid}"else it)}}
     LaunchedEffect(site.status){if(site.status.isNotBlank()){snack.showSnackbar(site.status);site.status=""}}
@@ -151,11 +167,29 @@ class MainActivity : ComponentActivity() {
     val pages = nav.pages.toList()
     val exiting = nav.exiting
     val layers = pages + listOfNotNull(exiting)
+    val panes = currentReadingPanes()
+    val threadIndex = layers.indexOfLast { it.route.startsWith("thread:") }
+    val source = layers.getOrNull(threadIndex - 1)?.route.orEmpty()
+    val listRoute = source in setOf("", "search", "history") ||
+        source.startsWith("forum:") || source.startsWith("search:") || source.startsWith("my:")
+    val pair = panes?.takeIf { threadIndex >= 0 && listRoute }
+    val thread = if (pair == null) null else layers[threadIndex]
+    val replying = thread != null && layers.getOrNull(threadIndex + 1)?.route?.startsWith("editor:") == true
+    val selected = thread?.route?.substringAfter(':')
+    val activeList = thread != null && (pages.lastIndex == threadIndex || replying && pages.lastIndex == threadIndex + 1)
     val context=LocalContext.current
     val reduced=android.provider.Settings.Global.getFloat(context.contentResolver,android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        CompositionLocalProvider(LocalNav provides nav,LocalPageKey provides "root",LocalPageActive provides pages.isEmpty()) {
-            RetainedPage(layers.size <= 1){PageFrame(site,nav,"",tab,::setTab)}
+        val listModifier = if (pair != null && thread != null) Modifier.align(AbsoluteAlignment.TopLeft)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .readingWidth(pair.list) { thread.offset.value }.clipToBounds() else Modifier
+        val rootList = thread != null && threadIndex == 0
+        CompositionLocalProvider(LocalNav provides nav,LocalPageKey provides "root",
+            LocalSelectedThread provides selected.takeIf { rootList },
+            LocalPageActive provides (pages.isEmpty() || rootList && activeList)) {
+            RetainedPage(layers.size <= 1 || rootList, if (rootList) listModifier else Modifier) {
+                PageFrame(site,nav,"",tab,::setTab)
+            }
         }
         layers.forEachIndexed { index, page -> key(site.uid, page) {
             val leaving = page === exiting
@@ -168,8 +202,19 @@ class MainActivity : ComponentActivity() {
                     page.offset.animateTo(0f, tween(if (reduced) 0 else 320, easing = CubicBezierEasing(.215f,.61f,.355f,1f)))
                 }
             }
-            CompositionLocalProvider(LocalNav provides nav, LocalPageKey provides "$index:${page.route}", LocalPageActive provides (page === pages.lastOrNull())) {
-                RetainedPage(layers.lastIndex - index <= 1, Modifier.graphicsLayer { translationX = size.width * page.offset.value }) {
+            val listPane = thread != null && threadIndex == index + 1
+            val rightPane = thread != null && (index == threadIndex || replying && index == threadIndex + 1)
+            val paneModifier = when {
+                listPane -> listModifier
+                rightPane && pair != null -> Modifier.align(AbsoluteAlignment.TopRight)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .width(pair.detail).clipToBounds()
+                else -> Modifier
+            }
+            CompositionLocalProvider(LocalNav provides nav, LocalPageKey provides "$index:${page.route}",
+                LocalSelectedThread provides selected.takeIf { listPane },
+                LocalPageActive provides (page === pages.lastOrNull() || listPane && activeList)) {
+                RetainedPage(layers.lastIndex - index <= 1 || listPane || rightPane, paneModifier.graphicsLayer { translationX = size.width * page.offset.value }) {
                     PageFrame(site, nav, page.route, tab, ::setTab)
                 }
             }
@@ -221,11 +266,14 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
 @Composable fun PageFrame(site:Site,nav:Nav,route:String,tab:Int,setTab:(Int)->Unit) {
     site.settingsRevision
     val floating=site.prefs.getBoolean("floating",true)
+    val listPane = LocalSelectedThread.current != null
+    val navigation = (route.isEmpty() || listPane) &&
+        (!listPane || WindowInsets.ime.getBottom(LocalDensity.current) == 0)
     val glass=site.prefs.getBoolean("liquidGlass",false)
     val systemBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val toolbarHeight=if(route.startsWith("profile:"))maxOf(48.dp,with(LocalDensity.current){18.sp.toDp()}*1.2f+8.dp)else if(route.isNotEmpty())56.dp else if(tab==0)maxOf(64.dp,with(LocalDensity.current){46.sp.toDp()}+12.dp) else 76.dp
     val top=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()+toolbarHeight
-    val bottom=if(route.isEmpty() && floating) 56.dp+(if(systemBottom>0.dp)6.dp else 14.dp)+(if(!glass)systemBottom else 0.dp)+8.dp else 16.dp
+    val bottom=if(navigation && floating) 56.dp+(if(systemBottom>0.dp)6.dp else 14.dp)+(if(!glass)systemBottom else 0.dp)+8.dp else 16.dp
     val title = when {
         route.isEmpty() -> listOf("源社区","社区","导读","我的")[tab]
         route.startsWith("thread:") -> "帖子详情"
@@ -246,7 +294,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
     CompositionLocalProvider(LocalBackdrop provides backdrop) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val capture = if (route.startsWith("web:")) Modifier else Modifier.recordBackdrop(backdrop)
-        ResponsivePageScroll(Modifier.fillMaxSize().readingScroll(readingBars).then(capture).background(MaterialTheme.colorScheme.background).then(if(route.isEmpty() && !floating) Modifier.padding(bottom=68.dp+systemBottom) else Modifier)) {
+        ResponsivePageScroll(Modifier.fillMaxSize().readingScroll(readingBars).then(capture).background(MaterialTheme.colorScheme.background).then(if(navigation && (!floating || route.isNotEmpty())) Modifier.padding(bottom=if (floating) bottom else 68.dp+systemBottom) else Modifier)) {
             CompositionLocalProvider(LocalPageTop provides top,LocalPageBottom provides bottom,LocalNav provides nav, LocalHeaderTabs provides headerTabs) {
                 key(site.uid,route) {
                     when {
@@ -295,7 +343,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
         ) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(toolbarHeight).padding(end=if(route.isEmpty() && tab==3)4.dp else 0.dp),verticalAlignment=Alignment.CenterVertically) {
                 if(route.isNotEmpty()) Box(Modifier.width(56.dp),contentAlignment=Alignment.Center) {IconButton(onClick=tap(nav::back)) {Icon(Icons.AutoMirrored.Rounded.ArrowBack,"返回",Modifier.size(if(route.startsWith("profile:"))20.dp else 24.dp))}}
-                Column(Modifier.weight(1f).padding(start=if(route.startsWith("profile:"))8.dp else 16.dp).combinedClickable(onClick=tap {nav.scrollTop?.invoke()},onDoubleClick=if(route.isEmpty()&&(tab==0||tab==2))tap{nav.refresh?.invoke()}else null),verticalArrangement=Arrangement.Center) {
+                Column(Modifier.weight(1f).padding(start=if(route.startsWith("profile:"))8.dp else 16.dp).combinedClickable(onClick=tap {if (route.isEmpty() || listPane) nav.scrollTop?.invoke()},onDoubleClick=if(route.isEmpty()&&(tab==0||tab==2))tap{nav.refresh?.invoke()}else null),verticalArrangement=Arrangement.Center) {
                     if(route=="search"&&nav.titleContent!=null)nav.titleContent?.invoke()else Text(title,fontSize=18.sp,fontWeight=if(route.startsWith("profile:"))androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if(route.isEmpty()) Text(when(tab){1->"浏览版块与今日动态";3->"个人空间与设置";else->"更好的浏览体验"},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -317,8 +365,8 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
             }
             headerTabs[if(route.isEmpty())tab else -1]?.invoke()
         }
-        if(route.isEmpty()) OriginalNavigation(tab,{i->if(i==tab && i==0)nav.scrollTop?.invoke() else setTab(i)},Modifier.align(Alignment.BottomCenter).readingSlide(readingBars, top = false))
-        if(route.startsWith("forum:")) OriginalFab(onClick={val editor="editor:${route.split(':')[1]}::";if(site.loggedIn)nav.open(editor)else nav.loginThen(editor)},modifier=Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {Icon(Icons.Outlined.Edit,"发帖")}
+        if(navigation) OriginalNavigation(tab,{i->if(i==tab && i==0 && route.isEmpty())nav.scrollTop?.invoke() else setTab(i)},Modifier.align(Alignment.BottomCenter).readingSlide(readingBars, top = false))
+        if(route.startsWith("forum:")) OriginalFab(onClick={val editor="editor:${route.split(':')[1]}::";if(site.loggedIn)nav.open(editor)else nav.loginThen(editor)},modifier=Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).padding(bottom=if (navigation) 80.dp else 0.dp)) {Icon(Icons.Outlined.Edit,"发帖")}
 
 
 
