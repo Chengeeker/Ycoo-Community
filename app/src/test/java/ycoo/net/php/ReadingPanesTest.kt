@@ -24,6 +24,20 @@ class ReadingPanesTest {
         assertEquals(ReadingPanes(476.dp, 468.dp), panes)
     }
 
+    @Test fun portalLinksReplaceSiblingsButLinksInsideTheThreadKeepTheirHistory() {
+        val nav = Nav()
+        nav.route("/thread-10-1-1.html")
+        nav.route("/forum.php?mod=viewthread&tid=20", selectedTopic = "10")
+        nav.route("/thread-30-1-1.html", selectedTopic = "10")
+        assertEquals(listOf("thread:20"), nav.pages.map { it.route })
+        nav.route("/thread-30-1-1.html")
+        assertEquals(listOf("thread:20", "thread:30"), nav.pages.map { it.route })
+        nav.back()
+        assertEquals("thread:20", nav.current)
+        nav.back()
+        assertTrue(nav.pages.isEmpty())
+    }
+
     @Test fun selectingAnotherTopicReplacesOnlyItsSiblingAndKeepsTheSource() {
         val nav = Nav()
         nav.open("forum:4")

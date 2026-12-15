@@ -90,14 +90,16 @@ class MainActivity : ComponentActivity() {
     }
     internal fun selectTopic(id: String, selected: String?) {
         if (blockBack || id == selected) return
+        if (selected == null) return open("thread:$id")
         val threadIndex = pages.indexOfLast { it.route == "thread:$selected" }
-        if (selected != null && threadIndex >= 0 &&
+        // A delayed tap on an old left pane must never push a third-level page.
+        if (threadIndex >= 0 &&
             (threadIndex == pages.lastIndex || threadIndex == pages.lastIndex - 1 && current.startsWith("editor:"))) {
             // The editor persists drafts per account, thread and quoted post on disposal.
             exiting = null
             if (threadIndex != pages.lastIndex) pages.removeAt(pages.lastIndex)
             pages[threadIndex] = Page("thread:$id", opened = true)
-        } else open("thread:$id")
+        }
     }
     fun back() {
         if (!blockBack && pages.isNotEmpty()) exiting = pages.removeAt(pages.lastIndex)
@@ -109,7 +111,7 @@ class MainActivity : ComponentActivity() {
         exiting = null
         pages.clear()
     }
-    fun route(raw: String) {
+    fun route(raw: String, selectedTopic: String? = null) {
         if(raw.trim().matches(Regex("javascript:\\s*(?:history\\.(?:back\\(\\)|go\\(-1\\))|window\\.history\\.back\\(\\));?",RegexOption.IGNORE_CASE))){back();return}
         val u = link(raw) ?: return
         val tid = threadId(u); val uid = profileId(u)
@@ -118,7 +120,7 @@ class MainActivity : ComponentActivity() {
             isVideoUrl(u.toString()) -> open("video:$u")
             !u.isSite() -> {external=u.toString()}
             isDownloadUrl(u.toString()) -> {download=u.toString()}
-            tid != null -> open("thread:$tid")
+            tid != null -> selectTopic(tid, selectedTopic)
             uid != null -> open("profile:$uid")
             u.encodedPath=="/plugin.php" && u.queryParameter("id")=="bphp_clouds:index" -> open("cloud")
             u.isSite() && (u.encodedPath.startsWith("/forum-") || u.queryParameter("mod") == "forumdisplay") -> {

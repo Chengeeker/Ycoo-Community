@@ -56,6 +56,11 @@ import org.json.JSONObject
     }
 }
 
+@Composable
+internal fun Modifier.topicHighlight(active: Boolean, radius: Dp = 16.dp): Modifier =
+    if (active) border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(radius))
+        .semantics { selected = true } else this
+
 @Composable fun TopicRow(site:Site,topic:Topic,nav:Nav,followed:Boolean=false) {
     val s=MaterialTheme.colorScheme; val dark=LocalDark.current
     val page = LocalBackdrop.current
@@ -73,9 +78,7 @@ import org.json.JSONObject
         Modifier.clickable(onClick = tap { nav.open("profile:${topic.uid}") })
     } else Modifier
     val selectedTopic = LocalSelectedThread.current
-    val highlight = if (topic.id == selectedTopic) Modifier.border(2.dp, s.primary, RoundedCornerShape(16.dp))
-        .semantics { selected = true } else Modifier
-    OriginalCard(Modifier.fillMaxWidth().padding(bottom=10.dp).then(highlight),radius=16.dp,elevation=0.dp) {
+    OriginalCard(Modifier.fillMaxWidth().padding(bottom=10.dp).topicHighlight(topic.id == selectedTopic),radius=16.dp,elevation=0.dp) {
         Column(Modifier.clickable(onClick=tap {if(nav.gallery?.closing!=false && !nav.blockBack){site.remember(topic);nav.selectTopic(topic.id,selectedTopic)}}).padding(start=12.dp,top=12.dp,end=12.dp,bottom=8.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).then(profileClick),contentAlignment=Alignment.Center) {SiteAvatar(topic.uid,topic.author,40.dp,topic.avatar)}

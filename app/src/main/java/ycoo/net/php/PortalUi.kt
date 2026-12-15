@@ -19,6 +19,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -30,19 +31,27 @@ private val portalSectionGap = 12.dp
 private val portalHeadingGap = 8.dp
 private val portalRankRowMinHeight = 44.dp
 
+@Composable
+private fun Modifier.portalLink(nav: Nav, url: String, radius: Dp = 16.dp): Modifier {
+    val selected = LocalSelectedThread.current
+    val topic = remember(url) { link(url)?.let(::threadId) }
+    return topicHighlight(topic != null && topic == selected, radius)
+        .clickable(onClick = tap { nav.route(url, selected) })
+}
+
 @Composable fun PortalSections(sections:Map<String,List<Entry>>,nav:Nav) {
     val banners=sections["推荐"].orEmpty();val services=sections["快捷服务"].orEmpty();val forums=sections["热门版块"].orEmpty();val ranks=sections["七日排行"].orEmpty();val pins=sections["置顶"].orEmpty()
     Column(Modifier.padding(start=16.dp,top=portalSectionGap,end=16.dp)) {
         if(banners.isNotEmpty()) PortalCarousel(banners,nav)
         if(services.isNotEmpty()) {
             if(banners.isNotEmpty()) Spacer(Modifier.height(portalSectionGap))
-            OriginalCard(Modifier.fillMaxWidth()) {SiteListItem(modifier=Modifier.clickable(onClick=tap {nav.route(sections["公告"]?.firstOrNull()?.url ?: "$ORIGIN/forum-42-1.html")}),headlineContent={Text("公告")},supportingContent=sections["公告"]?.firstOrNull()?.let{{Text(it.title)}},leadingContent={Icon(Icons.Outlined.Campaign,null)},trailingContent={Icon(Icons.Rounded.ChevronRight,null)})}
+            OriginalCard(Modifier.fillMaxWidth()) {SiteListItem(modifier=Modifier.portalLink(nav, sections["公告"]?.firstOrNull()?.url ?: "$ORIGIN/forum-42-1.html"),headlineContent={Text("公告")},supportingContent=sections["公告"]?.firstOrNull()?.let{{Text(it.title)}},leadingContent={Icon(Icons.Outlined.Campaign,null)},trailingContent={Icon(Icons.Rounded.ChevronRight,null)})}
             val labelHeight = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
             val shortcutHeight = maxOf(76.dp, 46.dp + labelHeight * 2)
             Spacer(Modifier.height(portalSectionGap))
             FixedGrid(services,5,shortcutHeight) {e->
                 val icon=when(e.title){"每日签到"->Icons.Outlined.EventAvailable;"开心农场"->Icons.Outlined.Agriculture;"心情墙"->Icons.Outlined.Mood;"云盘"->Icons.Outlined.Cloud;else->Icons.Outlined.CollectionsBookmark}
-                Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).clickable(onClick=tap {nav.route(e.url)}),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).portalLink(nav, e.url),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     Surface(shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer,modifier=Modifier.size(40.dp)) {Box(contentAlignment=Alignment.Center) {Icon(icon,null,tint=MaterialTheme.colorScheme.onPrimaryContainer)}}
                     Spacer(Modifier.height(6.dp));Text(e.title,style=MaterialTheme.typography.labelMedium)
                 }
@@ -50,18 +59,18 @@ private val portalRankRowMinHeight = 44.dp
         }
         if(forums.isNotEmpty()) {
             PortalHeading(if(services.isEmpty())"热门圈子" else "热门板块") {if(services.isEmpty())nav.open("web:$ORIGIN/group.php?mobile=2") else nav.selectRoot?.invoke(1)}
-            FixedGrid(forums,4,92.dp) {e->Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).clickable(onClick=tap {nav.route(e.url)}),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+            FixedGrid(forums,4,92.dp) {e->Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).portalLink(nav, e.url),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 SiteImage(e.image,null,Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)),fallback=true);Spacer(Modifier.height(8.dp));Text(e.title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelLarge)
             }}
         }
         if(ranks.isNotEmpty()) {PortalHeading("七日排行榜"); OriginalCard(Modifier.fillMaxWidth()) {Column {
-            ranks.forEachIndexed {i,e->Row(Modifier.fillMaxWidth().heightIn(min=portalRankRowMinHeight).clickable(onClick=tap {nav.route(e.url)}).padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+            ranks.forEachIndexed {i,e->Row(Modifier.fillMaxWidth().heightIn(min=portalRankRowMinHeight).portalLink(nav, e.url).padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text("${i+1}",Modifier.width(22.dp),style=MaterialTheme.typography.titleMedium);Spacer(Modifier.width(8.dp));Text(e.title,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=15.sp,fontWeight=FontWeight.SemiBold);Spacer(Modifier.width(8.dp));Text(e.detail,style=MaterialTheme.typography.bodySmall)
             }}
         }}}
         if(pins.isNotEmpty()) {PortalHeading("置顶区");BoxWithConstraints {
             val columns=kotlin.math.ceil(maxWidth.value/280).toInt().coerceAtLeast(1)
-            FixedGrid(pins,columns,64.dp*(with(androidx.compose.ui.platform.LocalDensity.current){14.sp.toDp().value}/14).coerceAtLeast(1f),horizontal=12.dp,vertical=8.dp) {e->OriginalCard(Modifier.fillMaxSize(),radius=16.dp) {Row(Modifier.fillMaxSize().clickable(onClick=tap {nav.route(e.url)}).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
+            FixedGrid(pins,columns,64.dp*(with(androidx.compose.ui.platform.LocalDensity.current){14.sp.toDp().value}/14).coerceAtLeast(1f),horizontal=12.dp,vertical=8.dp) {e->OriginalCard(Modifier.fillMaxSize(),radius=16.dp) {Row(Modifier.fillMaxSize().portalLink(nav, e.url).padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
                 SiteImage(e.image,null,Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),fallback=true);Spacer(Modifier.width(8.dp));Column(Modifier.weight(1f)) {Text(e.title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium);Text(e.detail,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)}
             }}}
         }}
@@ -80,10 +89,27 @@ private val portalRankRowMinHeight = 44.dp
     val pager=rememberPagerState(pageCount={entries.size});val lifecycle=LocalLifecycleOwner.current.lifecycle
     val active=LocalPageActive.current
     var touched by remember {mutableLongStateOf(0L)}
-    LaunchedEffect(entries,active) {if(active)while(true){delay(5000);if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !pager.isScrollInProgress && System.currentTimeMillis()-touched>8000 && entries.size>1)pager.animateScrollToPage((pager.currentPage+1)%entries.size,animationSpec=tween(350,easing=CubicBezierEasing(.215f,.61f,.355f,1f)))}}
+    val selected = LocalSelectedThread.current
+    LaunchedEffect(entries, active, selected) {
+        if (!active) return@LaunchedEffect
+        val reading = if (selected == null) -1 else entries.indexOfFirst {
+            link(it.url)?.let(::threadId) == selected
+        }
+        if (reading >= 0) {
+            pager.scrollToPage(reading)
+            return@LaunchedEffect
+        }
+        while (true) {
+            delay(5000)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                !pager.isScrollInProgress && System.currentTimeMillis()-touched>8000 && entries.size>1)
+                pager.animateScrollToPage((pager.currentPage+1)%entries.size,
+                    animationSpec=tween(350,easing=CubicBezierEasing(.215f,.61f,.355f,1f)))
+        }
+    }
     Box(Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(20.dp)).pointerInput(Unit) {awaitPointerEventScope {while(true){awaitPointerEvent();touched=System.currentTimeMillis()}}}) {
         HorizontalPager(pager,Modifier.fillMaxSize()) {i->val e=entries[i]
-            Box(Modifier.fillMaxSize().clickable(onClick=tap {nav.route(e.url)})) {
+            Box(Modifier.fillMaxSize().portalLink(nav, e.url, 20.dp)) {
                 SiteImage(e.image,null,Modifier.fillMaxSize(),fallback=true);Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.87f)))))
                 Column(Modifier.align(Alignment.BottomStart).padding(start=14.dp,end=14.dp,bottom=16.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {SiteAvatar("",e.author,24.dp,e.avatar);Spacer(Modifier.width(6.dp));Text(e.author,color=Color.White,fontSize=12.sp)}
