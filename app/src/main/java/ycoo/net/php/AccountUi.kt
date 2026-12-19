@@ -105,6 +105,7 @@ fun accountOpen(site:Site,nav:Nav,route:String,title:String?=null) {if(title!=nu
 }
 
 @Composable fun SettingsPage(site:Site,nav:Nav) {
+    val appInfo = dev.chengeeker.appinfo.rememberAppInfo()
     var about by remember {mutableStateOf(false)}
     LazyColumn(contentPadding=PaddingValues(start=16.dp,top=LocalPageTop.current+16.dp,end=16.dp,bottom=24.dp)) {
         item {SectionTitle("账号设置"); SectionCard(color=MaterialTheme.colorScheme.settingsCardColor()) {Preference("我的账户",Icons.Outlined.AccountCircle,onClick={nav.open("account")})}; Spacer(Modifier.height(16.dp))}
@@ -118,7 +119,15 @@ fun accountOpen(site:Site,nav:Nav,route:String,title:String?=null) {if(title!=nu
             Preference("清除内容缓存",Icons.Outlined.CleaningServices,"保留账户和阅读历史",onClick={site.clearCache(); site.status="内容缓存已清除"})
             Preference("社区服务",Icons.Outlined.Explore,onClick={nav.open("services")})
         }; Spacer(Modifier.height(16.dp))}
-        item {SectionTitle("关于与支持"); SectionCard(color=MaterialTheme.colorScheme.settingsCardColor()) {Preference("关于源社区",Icons.Outlined.Info,onClick={about=true})}}
+        item {
+            SectionTitle("关于与支持")
+            SectionCard(color = MaterialTheme.colorScheme.settingsCardColor()) {
+                Preference("检查更新", Icons.Outlined.SystemUpdate, onClick = appInfo.check)
+                Preference("关于应用", Icons.Outlined.Info, onClick = { about = true })
+                Preference("开放源代码许可", Icons.Outlined.Description, onClick = appInfo.licenses)
+                Preference("隐私政策", Icons.Outlined.PrivacyTip, onClick = appInfo.privacy)
+            }
+        }
     }
     if(about) AboutDialog(nav) {about=false}
 }
