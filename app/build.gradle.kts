@@ -16,8 +16,8 @@ android {
         applicationId = "ycoo.net.php"
         minSdk = 24
         targetSdk = 36
-        versionCode = 105
-        versionName = "2.1.2"
+        versionCode = 106
+        versionName = "2.1.3"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {

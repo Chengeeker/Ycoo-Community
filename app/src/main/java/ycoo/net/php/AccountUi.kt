@@ -123,9 +123,9 @@ fun accountOpen(site:Site,nav:Nav,route:String,title:String?=null) {if(title!=nu
             SectionTitle("关于与支持")
             SectionCard(color = MaterialTheme.colorScheme.settingsCardColor()) {
                 Preference("检查更新", Icons.Outlined.SystemUpdate, onClick = appInfo.check)
-                Preference("关于应用", Icons.Outlined.Info, onClick = { about = true })
                 Preference("开放源代码许可", Icons.Outlined.Description, onClick = appInfo.licenses)
                 Preference("隐私政策", Icons.Outlined.PrivacyTip, onClick = appInfo.privacy)
+                Preference("关于应用", Icons.Outlined.Info, onClick = { about = true })
             }
         }
     }
