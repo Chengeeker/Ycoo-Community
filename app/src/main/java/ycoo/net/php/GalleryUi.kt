@@ -247,63 +247,65 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
             val dragged by thumbs.interactionSource.collectIsDraggedAsState()
             val mainDragged by pager.interactionSource.collectIsDraggedAsState()
             var thumbOwns by remember { mutableStateOf(false) }
-            val density=LocalDensity.current
-            val cell=maxWidth*.16f
-            val cellPixels=with(density){cell.toPx()}
-        val decay = rememberSplineBasedDecay<Float>()
-        var dragDirection by remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(dragged) {
-            if (dragged) {
-                dragDirection = 0f
-                var previous: Float? = null
-                snapshotFlow { thumbs.firstVisibleItemIndex * cellPixels + thumbs.firstVisibleItemScrollOffset }
-                    .collect { position ->
-                        previous?.let { if (abs(position - it) > .1f) dragDirection = (position - it).sign }
-                        previous = position
+            GalleryFilmstrip(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 32.dp).fillMaxWidth().alpha(controls),
+                currentFilmstripSize(full),
+            ) { cell, cellPixels, padding, stripScale ->
+                val decay = rememberSplineBasedDecay<Float>()
+                var dragDirection by remember { mutableFloatStateOf(0f) }
+                LaunchedEffect(dragged, cellPixels) {
+                    if (dragged) {
+                        dragDirection = 0f
+                        var previous: Float? = null
+                        snapshotFlow { thumbs.firstVisibleItemIndex * cellPixels + thumbs.firstVisibleItemScrollOffset }
+                            .collect { position ->
+                                previous?.let { if (abs(position - it) > .1f) dragDirection = (position - it).sign }
+                                previous = position
+                            }
                     }
-            }
-        }
-        val direction by rememberUpdatedState(dragDirection)
-        val fling = remember(thumbs, cellPixels, session.images.size, decay) {
-            object : FlingBehavior {
-                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
-                    val layout = thumbs.layoutInfo
-                    val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-                    val item = layout.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2f - center) } ?: return initialVelocity
-                    val position = (item.index + (center - item.offset - item.size / 2f) / cellPixels).coerceIn(0f, session.images.lastIndex.toFloat())
-                    val projected = (position + decay.calculateTargetValue(0f, initialVelocity) / cellPixels).coerceIn(0f, session.images.lastIndex.toFloat())
-                    val motion = if (abs(initialVelocity) > 1f) initialVelocity.sign else direction
-                    val target = when { motion > 0f -> ceil(projected); motion < 0f -> floor(projected); else -> projected.roundToInt().toFloat() }.coerceIn(0f, session.images.lastIndex.toFloat())
-                    val distance = (target - position) * cellPixels
-                    if (abs(distance) < .5f) return 0f
-                    val duration = (abs(distance) / abs(initialVelocity).coerceAtLeast(cellPixels * 2f) * 2000f).roundToInt().coerceIn(180, 700)
-                    var consumed = 0f
-                    animate(0f, distance, animationSpec = tween(duration, easing = LinearOutSlowInEasing)) { value, _ ->
-                        consumed += scrollBy(value - consumed)
-                    }
-                    return 0f
                 }
-            }
-        }
-            LaunchedEffect(dragged,mainDragged){if(dragged){thumbOwns=true;pager.stopScroll()}else if(mainDragged){thumbOwns=false;thumbs.stopScroll()}}
-            LaunchedEffect(thumbOwns,cellPixels){
-                if(!thumbOwns){snapshotFlow{pager.currentPage to pager.currentPageOffsetFraction}.collect{(page,fraction)->thumbs.requestScrollToItem(page,(fraction*cellPixels).roundToInt())}}
-                else {
-                    var previousPage=-1;var lastTick=0L
-                    snapshotFlow{val layout=thumbs.layoutInfo;val center=(layout.viewportStartOffset+layout.viewportEndOffset)/2f;layout.visibleItemsInfo.minByOrNull{abs(it.offset+it.size/2f-center)}?.let{it.index+(center-it.offset-it.size/2f)/cellPixels}}.collect{raw->
-                        if(raw!=null){val position=raw.coerceIn(0f,session.images.lastIndex.toFloat());val page=position.roundToInt();val fraction=position-page
-                            if(page!=previousPage){val now=android.os.SystemClock.uptimeMillis();if(now-lastTick>=12L){galleryTick();lastTick=now};previousPage=page}
-                            if(pager.currentPage!=page||abs(pager.currentPageOffsetFraction-fraction)>.001f)pager.requestScrollToPage(page,fraction)
+                val direction by rememberUpdatedState(dragDirection)
+                val fling = remember(thumbs, cellPixels, session.images.size, decay) {
+                    object : FlingBehavior {
+                        override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                            val layout = thumbs.layoutInfo
+                            val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                            val item = layout.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2f - center) } ?: return initialVelocity
+                            val position = (item.index + (center - item.offset - item.size / 2f) / cellPixels).coerceIn(0f, session.images.lastIndex.toFloat())
+                            val projected = (position + decay.calculateTargetValue(0f, initialVelocity) / cellPixels).coerceIn(0f, session.images.lastIndex.toFloat())
+                            val motion = if (abs(initialVelocity) > 1f) initialVelocity.sign else direction
+                            val target = when { motion > 0f -> ceil(projected); motion < 0f -> floor(projected); else -> projected.roundToInt().toFloat() }.coerceIn(0f, session.images.lastIndex.toFloat())
+                            val distance = (target - position) * cellPixels
+                            if (abs(distance) < .5f) return 0f
+                            val duration = (abs(distance) / abs(initialVelocity).coerceAtLeast(cellPixels * 2f) * 2000f).roundToInt().coerceIn(180, 700)
+                            var consumed = 0f
+                            animate(0f, distance, animationSpec = tween(duration, easing = LinearOutSlowInEasing)) { value, _ ->
+                                consumed += scrollBy(value - consumed)
+                            }
+                            return 0f
                         }
                     }
                 }
-            }
-            LazyRow(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom=32.dp).height(64.dp).fillMaxWidth().alpha(controls),state=thumbs,contentPadding=PaddingValues(horizontal=(maxWidth-cell)/2),flingBehavior=fling,overscrollEffect=null) { items(session.images.size){i->
-                Box(Modifier.width(cell).fillMaxHeight().padding(horizontal=3.dp,vertical=2.dp).semantics{selected=i==pager.currentPage;contentDescription="第 ${i+1} 张图片";role=Role.Button}.clip(RoundedCornerShape(8.dp)).border(2.dp,if(i==pager.currentPage)Color.White else Color.Transparent,RoundedCornerShape(8.dp)).clickable(onClick=tap({thumbOwns=false;scope.launch{pager.scrollToPage(i)}},androidx.compose.ui.hapticfeedback.HapticFeedbackType.KeyboardTap)).padding(2.dp)){
-                    SiteImage(session.previews.getOrElse(i){session.images[i]},null,Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)))
-                    if(i!=pager.currentPage)Box(Modifier.fillMaxSize().background(Color.White.copy(alpha=.5f)))
+                LaunchedEffect(dragged,mainDragged){if(dragged){thumbOwns=true;pager.stopScroll()}else if(mainDragged){thumbOwns=false;thumbs.stopScroll()}}
+                LaunchedEffect(thumbOwns,cellPixels){
+                    if(!thumbOwns){snapshotFlow{pager.currentPage to pager.currentPageOffsetFraction}.collect{(page,fraction)->thumbs.requestScrollToItem(page,(fraction*cellPixels).roundToInt())}}
+                    else {
+                        var previousPage=-1;var lastTick=0L
+                        snapshotFlow{val layout=thumbs.layoutInfo;val center=(layout.viewportStartOffset+layout.viewportEndOffset)/2f;layout.visibleItemsInfo.minByOrNull{abs(it.offset+it.size/2f-center)}?.let{it.index+(center-it.offset-it.size/2f)/cellPixels} to (dragged || thumbs.isScrollInProgress)}.collect{(raw, moving)->
+                            if(raw!=null){val position=raw.coerceIn(0f,session.images.lastIndex.toFloat());val page=position.roundToInt();val fraction=if (moving) position-page else 0f
+                                if(page!=previousPage){val now=android.os.SystemClock.uptimeMillis();if(now-lastTick>=12L){galleryTick();lastTick=now};previousPage=page}
+                                if(pager.currentPage!=page||abs(pager.currentPageOffsetFraction-fraction)>.001f)pager.requestScrollToPage(page,fraction)
+                            }
+                        }
+                    }
                 }
-            }}
+                LazyRow(Modifier.fillMaxSize(),state=thumbs,contentPadding=padding,flingBehavior=fling,overscrollEffect=null) { items(session.images.size){i->
+                    Box(Modifier.width(cell).fillMaxHeight().padding(horizontal=3.dp * stripScale,vertical=2.dp * stripScale).semantics{selected=i==pager.currentPage;contentDescription="第 ${i+1} 张图片";role=Role.Button}.clip(RoundedCornerShape(8.dp * stripScale)).border(2.dp * stripScale,if(i==pager.currentPage)Color.White else Color.Transparent,RoundedCornerShape(8.dp * stripScale)).clickable(onClick=tap({thumbOwns=false;scope.launch{pager.scrollToPage(i)}},androidx.compose.ui.hapticfeedback.HapticFeedbackType.KeyboardTap)).padding(2.dp * stripScale).clip(RoundedCornerShape(6.dp * stripScale))){
+                        SiteImage(session.previews.getOrElse(i){session.images[i]},null,Modifier.fillMaxSize())
+                        if(i!=pager.currentPage)Box(Modifier.fillMaxSize().background(Color.White.copy(alpha=.5f)))
+                    }
+                }}
+            }
         }
     }}
 }
