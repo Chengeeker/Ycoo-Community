@@ -105,7 +105,7 @@ fun accountOpen(site:Site,nav:Nav,route:String,title:String?=null) {if(title!=nu
 }
 
 @Composable fun SettingsPage(site:Site,nav:Nav) {
-    val appInfo = dev.chengeeker.appinfo.rememberAppInfo()
+    val appInfo = dev.chengeeker.appinfo.rememberAppInfo(tap {})
     var about by remember {mutableStateOf(false)}
     LazyColumn(contentPadding=PaddingValues(start=16.dp,top=LocalPageTop.current+16.dp,end=16.dp,bottom=24.dp)) {
         item {SectionTitle("账号设置"); SectionCard(color=MaterialTheme.colorScheme.settingsCardColor()) {Preference("我的账户",Icons.Outlined.AccountCircle,onClick={nav.open("account")})}; Spacer(Modifier.height(16.dp))}
