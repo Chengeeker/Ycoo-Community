@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -344,7 +345,16 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
                 site.prefs.getBoolean("translucentNavigationGlass", false)),
         ) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(toolbarHeight).padding(end=if(route.isEmpty() && tab==3)4.dp else 0.dp),verticalAlignment=Alignment.CenterVertically) {
-                if(route.isNotEmpty()) Box(Modifier.width(56.dp),contentAlignment=Alignment.Center) {IconButton(onClick=tap(nav::back)) {Icon(Icons.AutoMirrored.Rounded.ArrowBack,"返回",Modifier.size(if(route.startsWith("profile:"))20.dp else 24.dp))}}
+                if (route.isNotEmpty()) Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                    val back = if (route == "licenses" || route.startsWith("license:")) {
+                        tap(nav::back, HapticFeedbackType.KeyboardTap)
+                    } else {
+                        tap(nav::back)
+                    }
+                    IconButton(onClick = back) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回", Modifier.size(if (route.startsWith("profile:")) 20.dp else 24.dp))
+                    }
+                }
                 Column(Modifier.weight(1f).padding(start=if(route.startsWith("profile:"))8.dp else 16.dp).combinedClickable(onClick=tap {if (route.isEmpty() || listPane) nav.scrollTop?.invoke()},onDoubleClick=if(route.isEmpty()&&(tab==0||tab==2))tap{nav.refresh?.invoke()}else null),verticalArrangement=Arrangement.Center) {
                     if(route=="search"&&nav.titleContent!=null)nav.titleContent?.invoke()else Text(title,fontSize=18.sp,fontWeight=if(route.startsWith("profile:"))androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if(route.isEmpty()) Text(when(tab){1->"浏览版块与今日动态";3->"个人空间与设置";else->"更好的浏览体验"},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
