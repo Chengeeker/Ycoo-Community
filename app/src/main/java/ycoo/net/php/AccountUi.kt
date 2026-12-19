@@ -15,6 +15,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,7 +106,8 @@ fun accountOpen(site:Site,nav:Nav,route:String,title:String?=null) {if(title!=nu
 }
 
 @Composable fun SettingsPage(site:Site,nav:Nav) {
-    val appInfo = dev.chengeeker.appinfo.rememberAppInfo(tap {})
+    val clickType = HapticFeedbackType.KeyboardTap
+    val appInfo = dev.chengeeker.appinfo.rememberAppInfo(tap({}, clickType))
     var about by remember {mutableStateOf(false)}
     LazyColumn(contentPadding=PaddingValues(start=16.dp,top=LocalPageTop.current+16.dp,end=16.dp,bottom=24.dp)) {
         item {SectionTitle("账号设置"); SectionCard(color=MaterialTheme.colorScheme.settingsCardColor()) {Preference("我的账户",Icons.Outlined.AccountCircle,onClick={nav.open("account")})}; Spacer(Modifier.height(16.dp))}
@@ -122,10 +124,10 @@ fun accountOpen(site:Site,nav:Nav,route:String,title:String?=null) {if(title!=nu
         item {
             SectionTitle("关于与支持")
             SectionCard(color = MaterialTheme.colorScheme.settingsCardColor()) {
-                Preference("检查更新", Icons.Outlined.SystemUpdate, onClick = appInfo.check)
-                Preference("开放源代码许可", Icons.Outlined.Description, onClick = appInfo.licenses)
-                Preference("隐私政策", Icons.Outlined.PrivacyTip, onClick = appInfo.privacy)
-                Preference("关于应用", Icons.Outlined.Info, onClick = { about = true })
+                Preference("检查更新", Icons.Outlined.SystemUpdate, feedbackType = clickType, onClick = appInfo.check)
+                Preference("开放源代码许可", Icons.Outlined.Description, feedbackType = clickType, onClick = appInfo.licenses)
+                Preference("隐私政策", Icons.Outlined.PrivacyTip, feedbackType = clickType, onClick = appInfo.privacy)
+                Preference("关于应用", Icons.Outlined.Info, feedbackType = clickType, onClick = { about = true })
             }
         }
     }
@@ -176,8 +178,17 @@ fun accountOpen(site:Site,nav:Nav,route:String,title:String?=null) {if(title!=nu
         }
         Spacer(Modifier.height(6.dp));Text("简洁的社区客户端",fontSize=13.sp,color=s.onSurfaceVariant)
         Spacer(Modifier.height(16.dp));Text("基于源论坛的第三方客户端。社区内容与账户权限由原站提供。",fontSize=12.5.sp,lineHeight=16.875.sp,color=s.onSurfaceVariant)
-        Spacer(Modifier.height(14.dp));SectionCard(color=s.settingsCardColor(s.surfaceContainerHigh)) {Row(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(onClick=tap{nav.route("https://github.com/Chengeeker/Ycoo-Community");close()}).padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.Code,null,Modifier.size(20.dp),tint=s.primary);Spacer(Modifier.width(16.dp));Column(Modifier.weight(1f)){Text("开源仓库",fontSize=13.sp);Text("github.com/Chengeeker/Ycoo-Community",fontSize=11.sp,color=s.onSurfaceVariant)};Icon(Icons.Rounded.OpenInNew,null,Modifier.size(16.dp),tint=s.primary)}}
-        Spacer(Modifier.height(16.dp));Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick={close();nav.open("licenses")}){Text("开源许可")};Button(onClick=close,shape=RoundedCornerShape(12.dp),contentPadding=PaddingValues(24.dp,10.dp)){Text("我知道了")}}
+        Spacer(Modifier.height(14.dp));SectionCard(color=s.settingsCardColor(s.surfaceContainerHigh)) {Row(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(onClick = tap({ nav.route("https://github.com/Chengeeker/Ycoo-Community"); close() }, HapticFeedbackType.KeyboardTap)).padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Rounded.Code,null,Modifier.size(20.dp),tint=s.primary);Spacer(Modifier.width(16.dp));Column(Modifier.weight(1f)){Text("开源仓库",fontSize=13.sp);Text("github.com/Chengeeker/Ycoo-Community",fontSize=11.sp,color=s.onSurfaceVariant)};Icon(Icons.Rounded.OpenInNew,null,Modifier.size(16.dp),tint=s.primary)}}
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = tap({ close(); nav.open("licenses") }, HapticFeedbackType.KeyboardTap)) {
+                Text("开源许可")
+            }
+            Button(
+                onClick = tap(close, HapticFeedbackType.KeyboardTap),
+                shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(24.dp, 10.dp)
+            ) { Text("我知道了") }
+        }
     }}}
 }
 @Composable fun MessagesMenu(site:Site,nav:Nav) {

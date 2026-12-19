@@ -54,6 +54,9 @@ import kotlinx.coroutines.*
         androidx.compose.foundation.text.selection.SelectionContainer{Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start=16.dp,top=LocalPageTop.current+16.dp,end=16.dp,bottom=24.dp)){Text(item.getString("name"),style=MaterialTheme.typography.titleLarge);Spacer(Modifier.height(16.dp));Text(item.getString("text"),style=MaterialTheme.typography.bodySmall)}}
     }else LazyColumn(contentPadding=PaddingValues(top=LocalPageTop.current,bottom=24.dp)){
         item{Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){coil.compose.AsyncImage("file:///android_asset/site-icon.png",null,Modifier.size(72.dp));Spacer(Modifier.height(14.dp));Text("源社区",style=MaterialTheme.typography.headlineSmall);Text(BuildConfig.VERSION_NAME)}}
-        items(entries.size){i->val item=entries[i];SiteListItem(modifier=Modifier.clickable(onClick=tap{nav.titles["license:$i"]=item.getString("name").substringBeforeLast(':');nav.open("license:$i")}),headlineContent={Text(item.getString("name").substringBeforeLast(':'))},supportingContent={Text(item.getString("license"))})}
+        items(entries.size){i->val item=entries[i];SiteListItem(modifier=Modifier.clickable(onClick = tap({
+            nav.titles["license:$i"] = item.getString("name").substringBeforeLast(':')
+            nav.open("license:$i")
+        }, androidx.compose.ui.hapticfeedback.HapticFeedbackType.KeyboardTap)),headlineContent={Text(item.getString("name").substringBeforeLast(':'))},supportingContent={Text(item.getString("license"))})}
     }
 }

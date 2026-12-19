@@ -195,8 +195,8 @@ private object NoPressIndication:IndicationNodeFactory {
         decorationBox={inner->TextFieldDefaults.DecorationBox(value.text,inner,enabled,false,androidx.compose.ui.text.input.VisualTransformation.None,interaction,
             label=label,placeholder=placeholder,shape=RectangleShape,colors=colors,contentPadding=PaddingValues(start=0.dp,end=0.dp,top=if(label==null)8.dp else 16.dp,bottom=8.dp))})
 }
-@Composable fun Preference(title:String,icon:ImageVector?=null,subtitle:String?=null,tint:Color=MaterialTheme.colorScheme.onSurfaceVariant,onClick:(()->Unit)?=null,switchStyle:Boolean=false,trailing:(@Composable ()->Unit)?=null) {
-    Row(Modifier.fillMaxWidth().then(if(onClick!=null) Modifier.clickable(onClick=tap(onClick)) else Modifier).heightIn(min=(if(subtitle==null)56.dp else 72.dp)+if(switchStyle)6.dp else 0.dp).padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+@Composable fun Preference(title:String,icon:ImageVector?=null,subtitle:String?=null,tint:Color=MaterialTheme.colorScheme.onSurfaceVariant,onClick:(()->Unit)?=null,switchStyle:Boolean=false,feedbackType:HapticFeedbackType=HapticFeedbackType.TextHandleMove,trailing:(@Composable ()->Unit)?=null) {
+    Row(Modifier.fillMaxWidth().then(if(onClick!=null) Modifier.clickable(onClick=tap(onClick, feedbackType)) else Modifier).heightIn(min=(if(subtitle==null)56.dp else 72.dp)+if(switchStyle)6.dp else 0.dp).padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
         if(icon!=null) {Icon(icon,null,Modifier.size(24.dp),tint=tint); Spacer(Modifier.width(16.dp))}
         Column(Modifier.weight(1f)) {Text(title,style=MaterialTheme.typography.titleMedium.let{if(switchStyle)it.copy(lineHeight=21.6.sp)else it}); if(subtitle!=null) Text(subtitle,style=MaterialTheme.typography.bodyMedium.let{if(switchStyle)it.copy(lineHeight=19.6.sp)else it},color=MaterialTheme.colorScheme.onSurfaceVariant)}
         Spacer(Modifier.width(16.dp)); if(trailing!=null) trailing() else Icon(Icons.Rounded.ChevronRight,null,Modifier.size(24.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
