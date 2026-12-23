@@ -1,8 +1,8 @@
 param(
     [string]$Apk = (Join-Path $PSScriptRoot '../app/build/outputs/apk/release/app-release.apk'),
     [string]$BuildTools = (Join-Path $env:LOCALAPPDATA 'Android/sdk/build-tools/37.0.0'),
-    [string]$VersionName = '2.1.0',
-    [int]$VersionCode = 103
+    [string]$VersionName = '2.1.7',
+    [int]$VersionCode = 110
 )
 $ErrorActionPreference = 'Stop'
 $Apk = (Resolve-Path -LiteralPath $Apk).Path
