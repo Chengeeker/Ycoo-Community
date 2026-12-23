@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -33,13 +34,68 @@ import org.jsoup.nodes.TextNode
 data class BodyPart(val html:String="",val image:String="",val video:String="",val preview:String=image,val poster:String="",val children:List<BodyPart>?=null,val link:String?=null,val copyright:Boolean=false)
 
 private val bodyUrl = Regex("""https?://[A-Za-z0-9._~:/?#\[\]@!\x24&()*+,;=%-]+""", RegexOption.IGNORE_CASE)
+// 「阅读」类 App 的深链，帖子作者常直接贴出来期待一键导入。
+private val sourceSchemeUrl = Regex("""(?i)\b(?:legado|yuedu|yueda)://[A-Za-z0-9._~:/?#\[\]@!\x24&()*+,;=%-]+""")
 private val bodyInlineWhitespace = Regex("[\\t\\r\\n\\u000c ]+")
 private const val visibleUrlOnly = "data-ycoo-visible-url-only"
+private val importTail = Regex("""(?i)\s*(?:点此导入|点击导入|一键导入|点我导入|立即导入|导入|下载)$""")
 private fun Char.isBodyWhitespace() = isWhitespace() || this == '\u200b' || this == '\ufeff'
 private fun String.hasBodyText() = any { !it.isBodyWhitespace() }
 
+/** 站点云盘（bphp_clouds）插件把书源/订阅源的 JSON 文件当成普通附件，会顺手给链接加「导入」标签。 */
+internal fun sourceImportUrl(raw: String?): String? {
+    val text = raw?.trim().orEmpty()
+    if (text.isEmpty()) return null
+    if (text.startsWith("legado://", true) || text.startsWith("yuedu://", true) || text.startsWith("yueda://", true)) return text
+    val u = link(text) ?: return null
+    if (!u.isSite()) return null
+    val path = u.encodedPath
+    return u.toString().takeIf { path.contains("/plugin/bphp_clouds/upload/") && path.endsWith(".json", true) }
+}
+
+/** 只去掉粘在地址后面的动作标签，正文里其它「导入」字样保持原样。 */
+internal fun stripImportLabel(text: String): String {
+    if (!bodyUrl.containsMatchIn(text)) return text
+    val result = text.replace(importTail, "")
+    return result.ifBlank { text }
+}
+
+/**
+ * 云盘插件会在书源 JSON 的地址后面粘一个「导入」，网页端靠 layer 弹窗处理，原生正文里既多余又会跳到别处：
+ * 文字里带地址时只留地址；只有一个动作标签、而地址就在前一段文字里时，把这段标签整块去掉。
+ */
+internal fun cleanImportLabels(d: org.jsoup.nodes.Document) {
+    d.select("a[href]").forEach { a ->
+        val import = sourceImportUrl(a.attr("href")) != null || sourceSchemeUrl.containsMatchIn(a.text())
+        if (!import) return@forEach
+        a.textNodes().lastOrNull()?.let { node -> node.text(stripImportLabel(node.wholeText)) }
+        val remaining = a.text().trim()
+        if (remaining.isNotEmpty() && !importTail.matches(remaining)) return@forEach
+        // 地址在前、这个链接只剩「导入」：地址就在前面，别留下一个点不动的空链接。
+        when {
+            precedingBodyText(a) != null -> a.remove()
+            remaining.isNotEmpty() -> a.text("")
+        }
+    }
+}
+
+/** 取紧邻在前、带正文内容的文字；遇到块级边界或已有链接就停下。 */
+private fun precedingBodyText(a: Element): String? {
+    var node: Node? = a.previousSibling()
+    while (node != null) {
+        if (node is TextNode) { if (bodyUrl.containsMatchIn(node.wholeText)) return node.wholeText; node = node.previousSibling(); continue }
+        if (node is Element) {
+            if (node.tagName() in setOf("a", "img", "br", "div", "p", "li", "tr", "blockquote")) break
+            if (bodyUrl.containsMatchIn(node.text())) return node.text()
+        }
+        node = node.previousSibling()
+    }
+    return null
+}
+
 fun bodyParts(source:String,base:String="$ORIGIN/"):List<BodyPart> {
     val d=doc(source,base);d.select("script,style,iframe,object,embed").remove()
+    cleanImportLabels(d)
     // Preserve an anchor's scope when block boundaries split it into separate text fragments.
     d.select("a[href]").filter { bodyUrl.containsMatchIn(it.text()) }.forEach { it.attr(visibleUrlOnly, "1") }
     fun parse(nodes:List<Node>):List<BodyPart> {
@@ -102,6 +158,9 @@ internal fun forumSpans(html:String, muted:Int, linkify:Boolean):SpannableString
             result.append(text)
             if(href != null && !urlOnly && text.isNotBlank()) {
                 result.setSpan(URLSpan(href), start, result.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                // 链接只用来复制粘贴，用户不会逐字读：缩小一号并压暗，正文优先。
+                result.setSpan(RelativeSizeSpan(.85f), start, result.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                result.setSpan(ForegroundColorSpan(muted), start, result.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             } else if(href != null || linkify) {
                 for(match in bodyUrl.findAll(text)) {
                     var address = match.value.trimEnd('.', ',', ';', '!', '?')
@@ -109,8 +168,11 @@ internal fun forumSpans(html:String, muted:Int, linkify:Boolean):SpannableString
                     if(link(address) == null) continue
                     val from = start + match.range.first
                     result.setSpan(URLSpan(href ?: address), from, from + address.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    result.setSpan(RelativeSizeSpan(.85f), from, from + address.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    result.setSpan(ForegroundColorSpan(muted), from, from + address.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
+            for(match in sourceSchemeUrl.findAll(text)) result.setSpan(URLSpan(match.value), start + match.range.first, start + match.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             return
         }
         if(node !is Element)return
@@ -129,13 +191,20 @@ internal fun forumSpans(html:String, muted:Int, linkify:Boolean):SpannableString
         if(tag=="em"||node.hasClass("pstatus")){span(RelativeSizeSpan(.75f));span(ForegroundColorSpan(muted))}
         if(tag=="pre"||tag=="code")span(TypefaceSpan("monospace"))
     }
-    doc(html).body().childNodes().forEach{walk(it)}
+    val d=doc(html);cleanImportLabels(d);d.body().childNodes().forEach{walk(it)}
     return result
 }
 @Composable fun RichText(html:String,nav:Nav,modifier:Modifier=Modifier){
-    val colors=MaterialTheme.colorScheme;val density=LocalDensity.current;val linkify=LocalSite.current.prefs.getBoolean("linkify",true)
+    val colors=MaterialTheme.colorScheme;val density=LocalDensity.current;val site=LocalSite.current;val haptic=LocalHapticFeedback.current
+    val linkify=site.prefs.getBoolean("linkify",true)
     val styled=remember(html,linkify,colors.onSurfaceVariant,nav){forumSpans(html,colors.onSurfaceVariant.toArgb(),linkify).apply{
-        getSpans(0,length,URLSpan::class.java).forEach{span->val start=getSpanStart(span);val end=getSpanEnd(span);removeSpan(span);setSpan(object:ClickableSpan(){override fun onClick(widget:android.view.View){nav.route(span.url)}},start,end,0)}
+        getSpans(0,length,URLSpan::class.java).forEach{span->val start=getSpanStart(span);val end=getSpanEnd(span);val target=span.url;removeSpan(span)
+            setSpan(object:ClickableSpan(){override fun onClick(widget:android.view.View){
+                // 与项目统一的 tap() 一致：链接点击必须给触感反馈。
+                if(site.prefs.getBoolean("haptics",true))haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                // 书源/订阅源 JSON：网页端靠云盘插件弹窗处理，这里改为导入面板，避免落到「社区服务」。
+                val import=sourceImportUrl(target);if(import!=null)nav.importSource=import else nav.route(target)
+            }},start,end,0)}
     }}
     AndroidView(factory={TextView(it).apply{setTextIsSelectable(true);movementMethod=LinkMovementMethod.getInstance();includeFontPadding=false;setLineSpacing(0f,1.55f)}},modifier=modifier.fillMaxWidth(),update={view->
         if(view.tag!==styled){view.text=styled;view.tag=styled};view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,with(density){16.sp.toPx()});view.setTextColor(colors.onSurface.toArgb());view.setLinkTextColor(colors.primary.toArgb())

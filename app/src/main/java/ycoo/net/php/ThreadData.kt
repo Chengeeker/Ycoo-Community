@@ -27,7 +27,11 @@ fun enrichThreadPosts(posts:List<JSONObject>,source:String,allowBody:Boolean) {
                 it.hasClass("comiis_quote")&&it.id().matches(Regex("postmessage_[0-9]+"))
             }?.let {p.put("displayPayPreview",it.html())}
         }
-        node.label(".top_lev").takeIf {it.isNotBlank()}?.let {p.put("displayLevel",it)}
+        node.selectFirst(".top_lev")?.takeIf {it.text().isNotBlank()}?.let {lev ->
+            p.put("displayLevel",lev.text())
+            // 网页端的等级标签颜色写在 style 里（如 background:#FF9900），抓下来给原生徽标用。
+            Regex("background(?:-color)?\\s*:\\s*(#[0-9a-fA-F]{6})\\b",RegexOption.IGNORE_CASE).find(lev.attr("style").orEmpty())?.groupValues?.get(1)?.let {p.put("displayLevelColor",it)}
+        }
         node.label(".comiis_postli_time a").takeIf {it.isNotBlank()}?.let {p.put("displayCategory",it)}
         if(first)node.selectFirst("#copyright")?.let {p.put("displayCopyright",it.outerHtml())}
     }

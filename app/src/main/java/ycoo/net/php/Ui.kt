@@ -37,6 +37,8 @@ val LocalPageBottom=staticCompositionLocalOf {16.dp}
 val LocalDark=staticCompositionLocalOf {false}
 val LocalCardColor=staticCompositionLocalOf {Color.White}
 val LocalHeaderColor=staticCompositionLocalOf {Color.White}
+/** 底部面板一律直接展开到底：内容常超过半屏，停在半展开会截断正文。 */
+internal const val bottomSheetSkipsHalfway=true
 val paletteNames=listOf("经典红","活力橙","极光蓝","翡翠绿","优雅紫","樱花粉","青碧色","经典黑灰")
 val paletteSeeds=listOf(0xfffa2f3a,0xffff8200,0xff1976d2,0xff2e7d32,0xff7b1fa2,0xffe91e63,0xff00897b,0xff455a64).map {Color(it)}
 
@@ -124,8 +126,10 @@ private object NoPressIndication:IndicationNodeFactory {
         elevation=FloatingActionButtonDefaults.elevation(defaultElevation=1.5.dp,pressedElevation=3.dp),content=content)
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun OriginalBottomSheet(onDismissRequest:()->Unit,content:@Composable ColumnScope.()->Unit) {
-    ModalBottomSheet(onDismissRequest=onDismissRequest,containerColor=if(LocalDark.current&&MaterialTheme.colorScheme.surface==Color.Black)Color(0xff141414)else MaterialTheme.colorScheme.surfaceContainerLow,
+@Composable fun OriginalBottomSheet(onDismissRequest:()->Unit,state:SheetState?=null,content:@Composable ColumnScope.()->Unit) {
+    // 只允许全展开：面板内容一般超过半屏，半展开会截断正文，逼用户再手动上拉一次。
+    val sheet=state ?: rememberModalBottomSheetState(skipPartiallyExpanded=bottomSheetSkipsHalfway)
+    ModalBottomSheet(onDismissRequest=onDismissRequest,sheetState=sheet,containerColor=if(LocalDark.current&&MaterialTheme.colorScheme.surface==Color.Black)Color(0xff141414)else MaterialTheme.colorScheme.surfaceContainerLow,
         shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),tonalElevation=0.dp,
         dragHandle={Box(Modifier.padding(vertical=20.dp).size(38.dp,4.5.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.4f),CircleShape))},content=content)
 }

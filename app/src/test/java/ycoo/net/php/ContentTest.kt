@@ -66,4 +66,41 @@ class ContentTest {
         assertTrue(p.any {it.html.contains("链接")}); assertEquals("$ORIGIN/a.jpg",p.first {it.image.isNotEmpty()}.image)
         assertEquals("$ORIGIN/b.mp4",p.first {it.video.isNotEmpty()}.video); assertFalse(p.any {it.html.contains("bad()")})
     }
+    // 云盘插件的书源 JSON 在网页端靠弹窗处理，原生正文里「导入」这两个字要和地址一起收敛成一个入口。
+    private val sourceJson="$ORIGIN/source/plugin/bphp_clouds/upload/264/20261118/8d139684b74cfac1c4b9cff126630f2c.json"
+    @Test fun sourceJsonLinkIsRecognisedForImport() {
+        assertEquals(sourceJson,sourceImportUrl(sourceJson))
+        assertNull(sourceImportUrl("$ORIGIN/source/plugin/bphp_clouds/upload/264/20261118/other.txt"))
+        assertNull(sourceImportUrl("$ORIGIN/forum.php?mod=viewthread&tid=1"))
+        assertEquals("legado://import/bookSource?src=https%3A%2F%2Fexample.test%2Fa.json",sourceImportUrl("legado://import/bookSource?src=https%3A%2F%2Fexample.test%2Fa.json"))
+    }
+    @Test fun importWordIsNotGluedToTheAddress() {
+        assertEquals(sourceJson,stripImportLabel("${sourceJson}导入"))
+        assertEquals(sourceJson,stripImportLabel("$sourceJson 点击导入"))
+        assertEquals("正文里的导入说明",stripImportLabel("正文里的导入说明"))
+        // 正文渲染前会先过一遍文档清理，这里是 RichText 与 Body 共用的入口。
+        val d=doc("<div class=\"message\">这里下载 <a href=\"$sourceJson\">${sourceJson}导入</a></div>")
+        cleanImportLabels(d)
+        val link=d.selectFirst("a[href]")!!
+        assertEquals(sourceJson,link.text())
+        assertEquals(sourceJson,link.attr("href"))
+    }
+    @Test fun bareImportLabelAfterAddressIsDropped() {
+        // 地址写在前、插件在后面补一个只有「导入」的链接：不能留下点不动的空链接。
+        val d=doc("<div class=\"message\">$sourceJson<a href=\"$sourceJson\">导入</a></div>")
+        cleanImportLabels(d)
+        assertEquals(0,d.select("a[href]").size)
+        assertFalse(d.text().endsWith("导入"))
+        assertTrue(d.text().endsWith(".json"))
+    }
+    @Test fun plainImportWordInBodyIsUntouched() {
+        // 正文里正常的「导入」说明不是动作标签，不能连带删掉。
+        val d=doc("<div class=\"message\">导入后请重启阅读 App</div>")
+        cleanImportLabels(d)
+        assertEquals("导入后请重启阅读 App",d.text())
+    }
+    @Test fun importDeepLinkEncodesTheSource() {
+        assertEquals("legado://import/bookSource?src=https%3A%2F%2Fexample.test%2Fa.json",importDeepLink("https://example.test/a.json"))
+        assertEquals("legado://import/rssSource?src=https%3A%2F%2Fexample.test%2Fa.json",importDeepLink("https://example.test/a.json",true))
+    }
 }

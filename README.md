@@ -6,6 +6,8 @@
 
 将根目录作为 Gradle 工程导入 Android Studio。配置 JDK 21、Android SDK 和本机正式签名配置 `key.properties`。签名配置中的 `storeFile` 相对于项目根目录，密钥和本机配置均由 Git 忽略。
 
+JDK 必须是 21 或更高：`backdrop` 等依赖以 Java 21 字节码发布，用 JDK 17 跑单测会报 `UnsupportedClassVersionError`。可临时用 `$env:JAVA_HOME` 指向 JDK 21 的目录。
+
 在项目根目录运行以下 PowerShell 命令。
 
 ```powershell

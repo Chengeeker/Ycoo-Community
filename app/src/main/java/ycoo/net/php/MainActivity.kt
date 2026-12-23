@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     var blockBack = false
     var download by mutableStateOf<String?>(null)
     var external by mutableStateOf<String?>(null)
+    var importSource by mutableStateOf<String?>(null)
     var gallery by mutableStateOf<GallerySession?>(null)
     fun showGallery(images:List<String>,initial:Int=0,previews:List<String> = images,origins:Map<Int,androidx.compose.ui.geometry.Rect> = emptyMap(),coverOrigin:Boolean=true,source:Any?=null,decoded:Map<Int,androidx.compose.ui.graphics.ImageBitmap> = emptyMap()):GallerySession {
         gallery?.takeUnless{it.closing}?.let{return it}
@@ -119,6 +120,8 @@ class MainActivity : ComponentActivity() {
         when {
             isImageUrl(u.toString()) -> {showGallery(listOf(u.toString()))}
             isVideoUrl(u.toString()) -> open("video:$u")
+            // 云盘插件放在帖子里的书源 JSON 不该当普通站点页面打开，交给导入面板。
+            sourceImportUrl(u.toString()) != null -> {importSource = u.toString()}
             !u.isSite() -> {external=u.toString()}
             isDownloadUrl(u.toString()) -> {download=u.toString()}
             tid != null -> selectTopic(tid, selectedTopic)
