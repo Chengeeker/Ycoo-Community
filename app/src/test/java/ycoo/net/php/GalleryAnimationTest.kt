@@ -77,6 +77,23 @@ class GalleryAnimationTest {
         assertNull(GalleryOrigins(null).anchor(0))
     }
 
+    @Test fun bottomBarClipsTheReturningImageAndShowsItAtRest() {
+        val image = bitmap(android.graphics.Color.RED)
+        val full = Rect(0f, 0f, 400f, 800f)
+        val source = Rect(0f, 500f, 400f, 760f)
+        val nav = Rect(0f, 700f, 400f, 800f)
+        val anchor = galleryAnchor(source, source, null, nav)!!
+        assertEquals(60f, anchor.retainedBottom, 0f)
+        val start = GalleryFlightFrame(image, full, full)
+        val landing = start.returnTo(anchor, true, 0f, null)
+        assertEquals(source, landing.viewport)
+        assertFalse(landing.clip.bottom > nav.top)
+        assertEquals(Rect(0f, 0f, 400f, 800f), start.returnTo(anchor, true, 1f, null).clip)
+        val mid = start.returnTo(anchor, true, .75f, null)
+        assertTrue(mid.clip.bottom > nav.top)
+        assertTrue(mid.clip.bottom < full.bottom)
+    }
+
     @Test fun retainedPreviewStaysOpaqueInFlightAndReentryContinuesFromTheClosingFrame(){
         val app=ApplicationProvider.getApplicationContext<Application>()
         app.getSharedPreferences("compose.v1",0).edit().clear().putBoolean("imported",true).commit()

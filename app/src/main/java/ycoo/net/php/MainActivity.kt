@@ -277,7 +277,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
         (!listPane || WindowInsets.ime.getBottom(LocalDensity.current) == 0)
     val glass=site.prefs.getBoolean("liquidGlass",false)
     val systemBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val toolbarHeight=if(route.startsWith("profile:"))maxOf(48.dp,with(LocalDensity.current){18.sp.toDp()}*1.2f+8.dp)else if(route.isNotEmpty())56.dp else if(tab==0)maxOf(64.dp,with(LocalDensity.current){46.sp.toDp()}+12.dp) else 76.dp
+    val toolbarHeight=if(route.startsWith("profile:"))maxOf(48.dp,with(LocalDensity.current){18.sp.toDp()}*1.2f+8.dp)else if(route.isNotEmpty())56.dp else if(tab==0)maxOf(52.dp,with(LocalDensity.current){46.sp.toDp()}+4.dp) else 76.dp
     val top=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()+toolbarHeight
     val bottom=if(navigation && floating) 56.dp+(if(systemBottom>0.dp)6.dp else 14.dp)+(if(!glass)systemBottom else 0.dp)+8.dp else 16.dp
     val title = when {
@@ -369,7 +369,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
                         IconButton(onClick=tap {nav.refresh?.invoke()}) {Icon(Icons.Rounded.Refresh,"刷新")}
                         IconButton(onClick=tap {nav.open("search")}) {Icon(Icons.Rounded.Search,"搜索")}
                         var menu by remember {mutableStateOf(false)}
-                        Box {IconButton(onClick={menu=true}) {Icon(Icons.Rounded.MoreVert,"更多操作")}; SiteActionMenu(site, menu, {menu=false}) {
+                        Box {IconButton(onClick=tap {menu=true}) {Icon(Icons.Rounded.MoreVert,"更多操作")}; SiteActionMenu(site, menu, {menu=false}) {
                             if(tab==0) DropdownMenuItem(text={Text("浏览全部版块")},onClick={menu=false;setTab(1)})
                             DropdownMenuItem(text={Text("打开原站")},onClick={menu=false;nav.open("web:$ORIGIN/${if(tab==0)"portal.php" else "forum.php?mod=guide&view=newthread"}")})
                         }}
@@ -380,7 +380,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
             }
             headerTabs[if(route.isEmpty())tab else -1]?.invoke()
         }
-        if(navigation) OriginalNavigation(tab,{i->if(i==tab && i==0 && route.isEmpty())nav.scrollTop?.invoke() else setTab(i)},Modifier.align(Alignment.BottomCenter).readingSlide(readingBars, top = false))
+        if(navigation) OriginalNavigation(tab,{i->if(i==tab && i==0 && route.isEmpty())nav.scrollTop?.invoke() else setTab(i)},Modifier.align(Alignment.BottomCenter).readingSlide(readingBars, top = false).galleryBottomBar())
         if(route.startsWith("forum:")) OriginalFab(onClick={val editor="editor:${route.split(':')[1]}::";if(site.loggedIn)nav.open(editor)else nav.loginThen(editor)},modifier=Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).padding(bottom=if (navigation) 80.dp else 0.dp)) {Icon(Icons.Outlined.Edit,"发帖")}
 
 

@@ -92,7 +92,7 @@ fun cloudResponse(source:String):JSONObject {
     PageActions(nav){IconButton(onClick=tap{scope.launch{load()}},enabled=!busy){Icon(Icons.Default.Refresh,"刷新")}}
     @Composable fun Menu(entry:JSONObject,folder:Boolean) {
         var expanded by remember {mutableStateOf(false)}
-        Box {IconButton(onClick={expanded=true},enabled=!busy){Icon(Icons.Default.MoreVert,"更多操作")}
+        Box {IconButton(onClick=tap {expanded=true},enabled=!busy){Icon(Icons.Default.MoreVert,"更多操作")}
             SiteActionMenu(site, expanded, {expanded=false}) {
                 if(!folder)DropdownMenuItem(text={Text("下载")},onClick={expanded=false;link(entry.optString("link"))?.let{nav.download=it.toString()}})
                 DropdownMenuItem(text={Text("重命名")},onClick={expanded=false;input="重命名" to entry;inputText=entry.optString(if(folder)"c_name"else"name")})

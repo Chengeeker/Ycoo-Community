@@ -35,7 +35,7 @@ import org.json.JSONObject
     val isFollowing=selected=="following"
     val view=if(isFollowing)listOf("following","following_forums","following_friends")[following] else selected
     val top=LocalPageTop.current
-    val tabHeight=if(key=="home")48.dp else filterTabHeight()
+    val tabHeight=if(key=="home")homeTabHeight() else filterTabHeight()
     var checking by remember {mutableStateOf(false)}
     val scope=rememberCoroutineScope()
     fun select(i:Int) {scope.launch {

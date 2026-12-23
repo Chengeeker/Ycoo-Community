@@ -55,7 +55,7 @@ import org.json.JSONObject
     PageActions(nav) {
         IconButton(onClick=tap {scope.launch{load();if(kind!="profile")loadContent(true)}},enabled=!loading){Icon(Icons.Rounded.Refresh,"刷新",Modifier.size(20.dp))}
         var menu by remember {mutableStateOf(false)}
-        Box {IconButton(onClick={menu=true}){Icon(Icons.Rounded.MoreVert,"更多操作",Modifier.size(20.dp))};SiteActionMenu(site, menu, {menu=false}){
+        Box {IconButton(onClick=tap {menu=true}){Icon(Icons.Rounded.MoreVert,"更多操作",Modifier.size(20.dp))};SiteActionMenu(site, menu, {menu=false}){
             DropdownMenuItem(text={Text("复制主页链接")},onClick={menu=false;clipboard.setText(AnnotatedString("$ORIGIN/space-uid-$uid.html"));site.status="主页链接已复制"})
             DropdownMenuItem(text={Text("原站主页")},onClick={menu=false;nav.open("web:${path("profile")}")})
         }}
@@ -153,4 +153,3 @@ import org.json.JSONObject
     val large=with(LocalDensity.current){14.sp.toDp()}>20.dp
     SiteListItem(modifier=if(onClick==null)Modifier else Modifier.clickable(onClick=tap(onClick)),headlineContent={if(large)Text(label)else Row {Text(label,Modifier.weight(2f));Spacer(Modifier.width(12.dp));Text(value.ifBlank {"暂无"},Modifier.weight(5f),textAlign=androidx.compose.ui.text.style.TextAlign.End,color=MaterialTheme.colorScheme.onSurfaceVariant)}},supportingContent=if(large){{Text(value.ifBlank {"暂无"})}}else null,trailingContent=trailing)
 }
-

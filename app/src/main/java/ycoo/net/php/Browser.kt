@@ -51,7 +51,7 @@ val LocalNav=staticCompositionLocalOf<Nav>{error("Navigation unavailable")}
     Scaffold(topBar={if(!embedded)TopAppBar(expandedHeight=56.dp,title={Column{Text(title,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=16.sp,fontWeight=FontWeight.Bold);Text(link(current)?.host ?: current,maxLines=1,style=MaterialTheme.typography.labelSmall)}},navigationIcon={IconButton(onClick=tap{nav.back()}){Icon(Icons.Default.Close,"关闭页面")}},actions={
         IconButton(onClick=tap{browser?.reload()}){Icon(Icons.Default.Refresh,"刷新")}
         var menu by remember{mutableStateOf(false)}
-        androidx.compose.foundation.layout.Box{IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,"更多操作")};SiteActionMenu(site, menu, {menu=false}, browser = true){
+        androidx.compose.foundation.layout.Box{IconButton(onClick=tap {menu=true}){Icon(Icons.Default.MoreVert,"更多操作")};SiteActionMenu(site, menu, {menu=false}, browser = true){
             listOf("复制链接","在浏览器打开","分享网页","网页查找","回到顶部","电脑版","下载当前链接").forEachIndexed{i,label->DropdownMenuItem(text={Text(label)},onClick={menu=false;when(i){
                 0->clipboard.setText(AnnotatedString(current));1->external(current);2->runCatching{context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,current),"分享"))}.onFailure{site.status="无法打开系统分享"};3->findOpen=true;4->browser?.evaluateJavascript("window.scrollTo({top:0,behavior:'smooth'})",null);5->{browser?.settings?.userAgentString=DESKTOP_UA;link(current)?.newBuilder()?.setQueryParameter("mobile","no")?.build()?.let{browser?.loadUrl(it.toString())}};6->nav.download=current
             }})}
@@ -93,5 +93,4 @@ val LocalNav=staticCompositionLocalOf<Nav>{error("Navigation unavailable")}
     if(findOpen)OriginalDialog(onDismissRequest={findOpen=false},title={Text("网页查找")},text={OriginalTextField(find,{find=it},label={Text("查找文字")},singleLine=true,keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={search()}),colors=originalFieldColors())},confirmButton={TextButton(onClick={findOpen=false}){Text("完成")}},dismissButton={androidx.compose.foundation.layout.Row{TextButton(onClick={search(true)}){Text("上一处")};TextButton(onClick={search()}){Text("下一处")}}})
     js?.let{(message,kind,result)->OriginalDialog(onDismissRequest={result.cancel();js=null},title=if(kind=="prompt"){{Text(message)}}else null,text={if(kind=="prompt")OriginalTextField(jsText,{jsText=it},colors=originalFieldColors())else Text(message)},dismissButton=if(kind!="alert"){{TextButton(onClick={result.cancel();js=null}){Text("取消")}}}else null,confirmButton={val confirm={if(result is JsPromptResult)result.confirm(jsText)else result.confirm();js=null};if(kind=="alert")TextButton(onClick=confirm){Text("确定")}else Button(onClick=confirm){Text("确定")}})}
 }
-
 

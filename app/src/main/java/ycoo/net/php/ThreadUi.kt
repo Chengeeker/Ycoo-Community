@@ -74,7 +74,7 @@ import org.json.JSONObject
     PageActions(nav) {
         IconButton(onClick=tap {if(!site.loggedIn)nav.open("login")else site.run {site.syncSession();site.api("favthread",mapOf("id" to tid,"favoritesubmit" to "true"),mapOf("formhash" to site.formhash,"description" to ""));site.status="已收藏到源社区"}}){Icon(Icons.Outlined.BookmarkBorder,"收藏")}
         var menu by remember {mutableStateOf(false)}
-        Box {IconButton(onClick={menu=true}){Icon(Icons.Rounded.MoreVert,"更多操作")}
+        Box {IconButton(onClick=tap {menu=true}){Icon(Icons.Rounded.MoreVert,"更多操作")}
             SiteActionMenu(site, menu, { menu = false }) {
             listOf("复制链接","在原站查看","分享帖子","网页查找","电脑版").forEachIndexed {i,label->DropdownMenuItem(text={Text(label)},onClick={menu=false;val url="$ORIGIN/thread-$tid-1-1.html";when(i){0->{clipboard.setText(AnnotatedString(url));site.status="链接已复制"};2->context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,url),"分享帖子"));else->nav.open("web:$url?mobile=${if(i==4)"no"else"2"}${if(i==3)"#compose-find"else""}")}})}
         }}
@@ -181,7 +181,7 @@ import org.json.JSONObject
         val tint=(if(dark)Color.Black else if(clear)Color(0xFFF5F5F5) else Color.White)
             .copy(alpha=if(!clear).75f else if(dark).4f else .42f)
         val shapes=remember{density.density}
-        Box(modifier.fillMaxWidth().navigationBarsPadding().padding(top=6.dp)){
+        Box(modifier.fillMaxWidth().navigationBarsPadding().padding(top=6.dp).galleryBottomBar()){
         Row(Modifier.fillMaxWidth().padding(start=14.dp,end=14.dp,bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
             // 左侧长胶囊 = 回复；右侧 = 点赞 / 评论 / 收藏 / 分享。
             val glassCapsule: @Composable (Modifier, @Composable ()->Unit)->Unit = { m, content ->
@@ -234,7 +234,7 @@ import org.json.JSONObject
         }
         return
     }
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(top=6.dp)){
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(top=6.dp).galleryBottomBar()){
     Row(Modifier.fillMaxWidth().padding(start=14.dp,end=14.dp,bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
         // 左侧长胶囊 = 回复；右侧 = 点赞 / 评论 / 收藏 / 分享。
         Capsule(Modifier.weight(9f).height(44.dp).clickable(onClick=tap(compose))){

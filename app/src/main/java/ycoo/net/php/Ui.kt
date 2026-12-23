@@ -219,6 +219,7 @@ private object NoPressIndication:IndicationNodeFactory {
     }}}
 }
 @Composable fun filterTabHeight() = maxOf(48.dp, with(LocalDensity.current){14.sp.toDp()}+28.dp)
+@Composable fun homeTabHeight() = maxOf(44.dp, with(LocalDensity.current){15.sp.toDp()}+24.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun OriginalTabs(

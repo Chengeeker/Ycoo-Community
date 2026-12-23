@@ -162,7 +162,8 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
             }
             val clip = when {
                 resumed != null -> GalleryAnchor(resumed.viewport, resumed.clip,
-                    (resumed.clip.top - resumed.viewport.top).coerceAtLeast(0f)).clipTo(full, t)
+                    (resumed.clip.top - resumed.viewport.top).coerceAtLeast(0f),
+                    (resumed.viewport.bottom - resumed.clip.bottom).coerceAtLeast(0f)).clipTo(full, t)
                 t < 1f && anchor != null -> anchor.clipTo(full, t)
                 else -> visible
             }
