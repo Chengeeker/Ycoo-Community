@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import coil.compose.AsyncImage
 import android.graphics.drawable.BitmapDrawable
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -237,10 +238,7 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
             if (!hostedFlight) {
                 drawRect(Color.Black.copy(alpha=opacity))
             } else if (splitOverflow) {
-                androidx.compose.ui.graphics.drawscope.clipPath(
-                    Path().apply { addRect(hostBounds) },
-                    ClipOp.Difference,
-                ) {
+                clipPath(Path().apply { addRect(hostBounds) }, ClipOp.Difference) {
                     drawRect(Color.Black.copy(alpha=opacity))
                 }
             }
@@ -290,10 +288,7 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
                     }
                 } else if (splitOverflow) {
                     Canvas(Modifier.fillMaxSize().testTag("gallery-flight")) {
-                        androidx.compose.ui.graphics.drawscope.clipPath(
-                            Path().apply { addRect(hostBounds) },
-                            ClipOp.Difference,
-                        ) {
+                        clipPath(Path().apply { addRect(hostBounds) }, ClipOp.Difference) {
                             frame(true)?.let{flight->
                                 val rect=flight.viewport;val plane=flight.plane
                                 val clip = flight.clip.intersect(rect)
