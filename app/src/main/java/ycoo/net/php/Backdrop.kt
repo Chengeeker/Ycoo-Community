@@ -8,7 +8,11 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.layer.*
@@ -20,10 +24,17 @@ import kotlinx.coroutines.*
 class Backdrop(val layer:GraphicsLayer) {
     var coordinates: LayoutCoordinates? = null
     internal var galleryHeader: LayoutCoordinates? = null
-    internal var galleryBottomBar: LayoutCoordinates? = null
+    internal var galleryFlight by mutableStateOf<(DrawScope.(Backdrop) -> Unit)?>(null)
+    internal var galleryChromeScrim by mutableStateOf<(() -> Float)?>(null)
     var origin=Offset.Zero
     var frame=0L
     var recording=false
+
+    internal fun boundsInRoot(): Rect? {
+        val layout = coordinates?.takeIf { it.isAttached } ?: return null
+        val pos = layout.positionInRoot().takeIf { it.isSpecified } ?: return null
+        return Rect(pos, Size(layout.size.width.toFloat(), layout.size.height.toFloat()))
+    }
 }
 val LocalBackdrop=staticCompositionLocalOf<Backdrop?>{null}
 @Composable fun rememberBackdrop():Backdrop {val layer=rememberGraphicsLayer();return remember(layer){Backdrop(layer)}}
@@ -32,7 +43,12 @@ fun Modifier.recordBackdrop(state:Backdrop)=onGloballyPositioned {
     state.origin = it.positionInRoot()
 }.drawWithContent{
     state.recording=true
-    try{state.layer.record{this@drawWithContent.drawContent()}}finally{state.recording=false}
+    try{
+        state.layer.record{
+            this@drawWithContent.drawContent()
+            state.galleryFlight?.invoke(this, state)
+        }
+    }finally{state.recording=false}
     state.frame++;drawLayer(state.layer)
 }
 data class GlassStyle(val color:Color,val radius:Float=9999f,val thickness:Float=10f,val refractive:Float=1.19f,val chromatic:Float=.008f,val indicator:Boolean=false,val interaction:Float=0f,val dark:Boolean=false,val rim:Float=1f,val gallery:Boolean=false)

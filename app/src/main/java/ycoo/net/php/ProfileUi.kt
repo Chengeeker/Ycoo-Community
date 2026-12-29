@@ -130,8 +130,9 @@ import org.json.JSONObject
                         if(contentBusy[key]==true)item {Box(Modifier.fillMaxWidth().padding(20.dp),contentAlignment=Alignment.Center){CircularProgressIndicator()}}else if(more[key]==true)item {TextButton(onClick={scope.launch{loadContent()}}){Text("加载更多")}}
                     }
                 }
+                val pageBackdrop = LocalBackdrop.current
                 CompositionLocalProvider(LocalBackdrop provides profileBackdrop) {
-                    FrostedHeader(Modifier.offset {IntOffset(0,list.layoutInfo.visibleItemsInfo.firstOrNull{it.index==1}?.offset?.coerceAtLeast(0) ?: if(list.firstVisibleItemIndex==0)list.layoutInfo.viewportEndOffset else 0)},color=MaterialTheme.colorScheme.surface,materialAlpha=0f) {
+                    FrostedHeader(Modifier.offset {IntOffset(0,list.layoutInfo.visibleItemsInfo.firstOrNull{it.index==1}?.offset?.coerceAtLeast(0) ?: if(list.firstVisibleItemIndex==0)list.layoutInfo.viewportEndOffset else 0)}.galleryChromeFade(pageBackdrop),color=MaterialTheme.colorScheme.surface,materialAlpha=0f) {
                         SecondaryTabRow(tab,containerColor=Color.Transparent,divider={}) {
                             listOf("资料" to Icons.Outlined.Badge,"帖子" to Icons.Outlined.Article,"日志" to Icons.Outlined.Book,"相册" to Icons.Outlined.PhotoLibrary).forEachIndexed {i,(label,icon)->
                                 Tab(selected=tab==i,onClick=tap{tab=i},modifier=Modifier.height(tabHeight),selectedContentColor=MaterialTheme.colorScheme.onSurface,unselectedContentColor=MaterialTheme.colorScheme.onSurfaceVariant) {

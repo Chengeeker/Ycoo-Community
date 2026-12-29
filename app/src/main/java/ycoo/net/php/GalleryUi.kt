@@ -100,9 +100,10 @@ internal fun GalleryFlightFrame.returnTo(
     cover: Boolean,
     progress: Float,
     targetImage: Size?,
+    hosted: Boolean = false,
 ): GalleryFlightFrame {
     val frame = galleryReturnFrame(this, target.bounds, cover, progress, targetImage)
-    return frame.copy(clip = target.clipTo(clip, progress))
+    return frame.copy(clip = if (hosted) target.hostedClipTo(clip, progress) else target.clipTo(clip, progress))
 }
 fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offset {
     if(image.width<=0||image.height<=0)return Offset.Zero
@@ -139,12 +140,12 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
         val anchor = session.anchor
         val origin = anchor?.bounds ?: full
         val hasHero = anchor != null && session.hasFlightImage
-        fun frame():GalleryFlightFrame? {
+        fun frame(hosted: Boolean = false):GalleryFlightFrame? {
             if (session.closing) return returnStart?.let { start ->
                 val t = galleryHeroProgress(returning.value, true)
                 val target = session.sourceImages[session.current]?.let { Size(it.width.toFloat(), it.height.toFloat()) }
                 val landing = session.anchor ?: return null
-                start.returnTo(landing, session.coverOrigin, t, target).copy(opacity = returnOpacity * returning.value)
+                start.returnTo(landing, session.coverOrigin, t, target, hosted = hosted).copy(opacity = returnOpacity * returning.value)
             }
             val bitmap=(if(progress.value<1f)session.resumed?.bitmap ?: session.openingImage else null) ?: session.decoded[pager.currentPage] ?: return null
             val pixels=Size(bitmap.width.toFloat(),bitmap.height.toFloat())
@@ -161,16 +162,56 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
                 else -> galleryImagePlane(pixels,visible.size,zoom=currentScale,offset=currentOffset*shrink)
             }
             val clip = when {
+                hosted && resumed != null -> androidx.compose.ui.geometry.lerp(resumed.clip, full, t)
+                hosted && t < 1f && anchor != null -> anchor.hostedClipTo(full, t)
                 resumed != null -> GalleryAnchor(resumed.viewport, resumed.clip,
-                    (resumed.clip.top - resumed.viewport.top).coerceAtLeast(0f),
-                    (resumed.viewport.bottom - resumed.clip.bottom).coerceAtLeast(0f)).clipTo(full, t)
+                    (resumed.clip.top - resumed.viewport.top).coerceAtLeast(0f)).clipTo(full, t)
                 t < 1f && anchor != null -> anchor.clipTo(full, t)
                 else -> visible
             }
             return GalleryFlightFrame(bitmap,visible,plane,((session.resumed?.opacity ?: 0f)*(1-progress.value)+progress.value)*(1-abs(slide)/(full.width/2)).coerceIn(0f,1f),clip)
         }
-        val latestFrame by rememberUpdatedState(::frame)
-        DisposableEffect(session){session.snapshot={latestFrame()};onDispose{session.snapshot=null}}
+        val latestFrame by rememberUpdatedState { frame(false) }
+        val latestHostedFrame by rememberUpdatedState { frame(true) }
+        fun scrimOpacity(): Float =
+            (if(session.closing)returnOpacity*returning.value else ((session.resumed?.opacity ?: 0f)*(1-progress.value)+progress.value)*(1-abs(slide)/(full.width/2)).coerceIn(0f,1f)).coerceIn(0f,1f)
+        val latestScrim by rememberUpdatedState(::scrimOpacity)
+        val hostPage = (session.source as? GalleryOrigins)?.page?.takeIf { it.coordinates?.isAttached == true }
+        val hostBounds = hostPage?.boundsInRoot()
+        val hostedFlight = hasHero && session.flying && hostPage != null && hostBounds != null
+        val splitOverflow = hostedFlight && (
+            hostBounds.left > full.left + 1f || hostBounds.right < full.right - 1f ||
+            hostBounds.top > full.top + 1f || hostBounds.bottom < full.bottom - 1f
+        )
+        DisposableEffect(session, hostPage, hostedFlight) {
+            session.snapshot = { latestFrame() }
+            val scrimGetter: () -> Float = { latestScrim() }
+            val flightDrawer: (androidx.compose.ui.graphics.drawscope.DrawScope.(Backdrop) -> Unit) = { page ->
+                val a = latestScrim()
+                if (a > 0f) drawRect(Color.Black.copy(alpha = a))
+                latestHostedFrame()?.let { flight ->
+                    val rect = flight.viewport.translate(-page.origin)
+                    val plane = flight.plane
+                    val clip = flight.clip.translate(-page.origin).intersect(rect)
+                    if (!clip.isEmpty) clipRect(clip.left, clip.top, clip.right, clip.bottom) {
+                        translate(rect.left, rect.top) {
+                            drawContext.canvas.nativeCanvas.drawBitmap(flight.bitmap.asAndroidBitmap(), null, android.graphics.RectF(plane.left, plane.top, plane.right, plane.bottom), flightPaint)
+                        }
+                    }
+                }
+            }
+            if (hostPage != null) {
+                hostPage.galleryChromeScrim = scrimGetter
+                if (hostedFlight) hostPage.galleryFlight = flightDrawer
+            }
+            onDispose {
+                session.snapshot = null
+                if (hostPage != null) {
+                    if (hostPage.galleryChromeScrim === scrimGetter) hostPage.galleryChromeScrim = null
+                    if (hostPage.galleryFlight === flightDrawer) hostPage.galleryFlight = null
+                }
+            }
+        }
         fun close(){
             if(session.closing)return
             returnStart=frame();returnOpacity=returnStart?.opacity ?: progress.value
@@ -191,8 +232,18 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
             }
         }}
         Box(Modifier.fillMaxSize().recordBackdrop(backdrop).drawBehind{
-            val opacity=if(session.closing)returnOpacity*returning.value else ((session.resumed?.opacity ?: 0f)*(1-progress.value)+progress.value)*(1-abs(slide)/(full.width/2)).coerceIn(0f,1f)
-            drawRect(Color.Black.copy(alpha=opacity))
+            val opacity=scrimOpacity()
+            if (opacity <= 0f) return@drawBehind
+            if (!hostedFlight) {
+                drawRect(Color.Black.copy(alpha=opacity))
+            } else if (splitOverflow) {
+                androidx.compose.ui.graphics.drawscope.clipPath(
+                    Path().apply { addRect(hostBounds) },
+                    ClipOp.Difference,
+                ) {
+                    drawRect(Color.Black.copy(alpha=opacity))
+                }
+            }
         }.then(dragModifier)){
             // Keep the pager and decoder at the final viewport size throughout the Hero flight.
             HorizontalPager(pager,Modifier.fillMaxSize().graphicsLayer{
@@ -226,13 +277,34 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
                     }
                 }
             }
-            if(hasHero&&session.flying)Canvas(Modifier.fillMaxSize().testTag("gallery-flight")) {
-                frame()?.let{flight->
-                    val rect=flight.viewport;val plane=flight.plane
-                    val clip = flight.clip.intersect(rect)
-                    if (!clip.isEmpty) clipRect(clip.left,clip.top,clip.right,clip.bottom){translate(rect.left,rect.top){
-                        drawContext.canvas.nativeCanvas.drawBitmap(flight.bitmap.asAndroidBitmap(),null,android.graphics.RectF(plane.left,plane.top,plane.right,plane.bottom),flightPaint)
-                    }}
+            if(hasHero&&session.flying) {
+                if (!hostedFlight) {
+                    Canvas(Modifier.fillMaxSize().testTag("gallery-flight")) {
+                        frame(false)?.let{flight->
+                            val rect=flight.viewport;val plane=flight.plane
+                            val clip = flight.clip.intersect(rect)
+                            if (!clip.isEmpty) clipRect(clip.left,clip.top,clip.right,clip.bottom){translate(rect.left,rect.top){
+                                drawContext.canvas.nativeCanvas.drawBitmap(flight.bitmap.asAndroidBitmap(),null,android.graphics.RectF(plane.left,plane.top,plane.right,plane.bottom),flightPaint)
+                            }}
+                        }
+                    }
+                } else if (splitOverflow) {
+                    Canvas(Modifier.fillMaxSize().testTag("gallery-flight")) {
+                        androidx.compose.ui.graphics.drawscope.clipPath(
+                            Path().apply { addRect(hostBounds) },
+                            ClipOp.Difference,
+                        ) {
+                            frame(true)?.let{flight->
+                                val rect=flight.viewport;val plane=flight.plane
+                                val clip = flight.clip.intersect(rect)
+                                if (!clip.isEmpty) clipRect(clip.left,clip.top,clip.right,clip.bottom){translate(rect.left,rect.top){
+                                    drawContext.canvas.nativeCanvas.drawBitmap(flight.bitmap.asAndroidBitmap(),null,android.graphics.RectF(plane.left,plane.top,plane.right,plane.bottom),flightPaint)
+                                }}
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.fillMaxSize().testTag("gallery-flight"))
                 }
             }
         }

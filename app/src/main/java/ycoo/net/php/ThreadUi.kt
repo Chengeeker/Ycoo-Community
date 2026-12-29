@@ -181,7 +181,7 @@ import org.json.JSONObject
         val tint=(if(dark)Color.Black else if(clear)Color(0xFFF5F5F5) else Color.White)
             .copy(alpha=if(!clear).75f else if(dark).4f else .42f)
         val shapes=remember{density.density}
-        Box(modifier.fillMaxWidth().navigationBarsPadding().padding(top=6.dp).galleryBottomBar()){
+        Box(modifier.fillMaxWidth().navigationBarsPadding().padding(top=6.dp).galleryChromeFade(LocalBackdrop.current)){
         Row(Modifier.fillMaxWidth().padding(start=14.dp,end=14.dp,bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
             // 左侧长胶囊 = 回复；右侧 = 点赞 / 评论 / 收藏 / 分享。
             val glassCapsule: @Composable (Modifier, @Composable ()->Unit)->Unit = { m, content ->
@@ -234,7 +234,7 @@ import org.json.JSONObject
         }
         return
     }
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(top=6.dp).galleryBottomBar()){
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(top=6.dp).galleryChromeFade(LocalBackdrop.current)){
     Row(Modifier.fillMaxWidth().padding(start=14.dp,end=14.dp,bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
         // 左侧长胶囊 = 回复；右侧 = 点赞 / 评论 / 收藏 / 分享。
         Capsule(Modifier.weight(9f).height(44.dp).clickable(onClick=tap(compose))){

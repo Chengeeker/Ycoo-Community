@@ -342,7 +342,7 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
             }
         }
         if(!route.startsWith("web:")&&!route.startsWith("video:")) FrostedHeader(
-            modifier = Modifier.readingSlide(readingBars, top = true).galleryHeader(),
+            modifier = Modifier.readingSlide(readingBars, top = true).galleryHeader().galleryChromeFade(backdrop),
             blur = if (glass && android.os.Build.VERSION.SDK_INT < 33) currentGlass()?.blur ?: 20f else 20f,
             glass = readingHeaderGlass(backdrop.layer, { backdrop.origin }, MaterialTheme.colorScheme.background, glass,
                 site.prefs.getBoolean("translucentNavigationGlass", false)),
@@ -380,8 +380,8 @@ private val LocalHeaderTabs=staticCompositionLocalOf<MutableMap<Int, @Composable
             }
             headerTabs[if(route.isEmpty())tab else -1]?.invoke()
         }
-        if(navigation) OriginalNavigation(tab,{i->if(i==tab && i==0 && route.isEmpty())nav.scrollTop?.invoke() else setTab(i)},Modifier.align(Alignment.BottomCenter).readingSlide(readingBars, top = false).galleryBottomBar())
-        if(route.startsWith("forum:")) OriginalFab(onClick={val editor="editor:${route.split(':')[1]}::";if(site.loggedIn)nav.open(editor)else nav.loginThen(editor)},modifier=Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).padding(bottom=if (navigation) 80.dp else 0.dp)) {Icon(Icons.Outlined.Edit,"发帖")}
+        if(navigation) OriginalNavigation(tab,{i->if(i==tab && i==0 && route.isEmpty())nav.scrollTop?.invoke() else setTab(i)},Modifier.align(Alignment.BottomCenter).readingSlide(readingBars, top = false).galleryChromeFade(backdrop))
+        if(route.startsWith("forum:")) OriginalFab(onClick={val editor="editor:${route.split(':')[1]}::";if(site.loggedIn)nav.open(editor)else nav.loginThen(editor)},modifier=Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).padding(bottom=if (navigation) 80.dp else 0.dp).galleryChromeFade(backdrop)) {Icon(Icons.Outlined.Edit,"发帖")}
 
 
 
