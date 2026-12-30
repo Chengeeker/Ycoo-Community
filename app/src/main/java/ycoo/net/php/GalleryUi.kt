@@ -125,11 +125,19 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
     var chrome by remember{mutableStateOf(true)};var saving by remember{mutableStateOf(false)};var zoomed by remember{mutableStateOf(false)}
     var currentScale by remember{mutableFloatStateOf(1f)};var currentOffset by remember{mutableStateOf(Offset.Zero)}
     var returnStart by remember{mutableStateOf<GalleryFlightFrame?>(null)};var returnOpacity by remember{mutableFloatStateOf(1f)}
+    var hostAttached by remember { mutableStateOf(true) }
+    var galleryVisible by remember { mutableStateOf(false) }
     val reduced=android.provider.Settings.Global.getFloat(context.contentResolver,android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f
     LaunchedEffect(session.closing) {
         if (!session.closing) {
             progress.animateTo(1f,tween(if(reduced)0 else 330,easing=LinearEasing))
-            if (!session.closing) session.flying = false
+            if (!session.closing) {
+                galleryVisible = true
+                session.flying = false
+                withFrameNanos {}
+                withFrameNanos {}
+                if (!session.closing) hostAttached = false
+            }
         }
     }
     fun save(){if(saving)return;saving=true;val url=session.images[pager.currentPage];scope.launch{try{saveGalleryImage(context,site,url);site.status="图片已保存至相册"}catch(e:Exception){if(e is CancellationException)throw e;site.status="保存失败：${e.message}"}finally{saving=false}}}
@@ -179,14 +187,23 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
         val latestScrim by rememberUpdatedState(::scrimOpacity)
         val hostPage = (session.source as? GalleryOrigins)?.page?.takeIf { it.coordinates?.isAttached == true }
         val hostBounds = hostPage?.boundsInRoot()
-        val hostedFlight = hasHero && session.flying && hostPage != null && hostBounds != null
+        val hostedFlight = hostAttached && hasHero && hostPage != null && hostBounds != null
         val splitOverflow = hostedFlight && (
             hostBounds.left > full.left + 1f || hostBounds.right < full.right - 1f ||
             hostBounds.top > full.top + 1f || hostBounds.bottom < full.bottom - 1f
         )
-        DisposableEffect(session, hostPage, hostedFlight) {
+        DisposableEffect(session, hostPage) {
             session.snapshot = { latestFrame() }
             val scrimGetter: () -> Float = { latestScrim() }
+            if (hostPage != null) hostPage.galleryChromeScrim = scrimGetter
+            onDispose {
+                session.snapshot = null
+                if (hostPage != null && hostPage.galleryChromeScrim === scrimGetter) {
+                    hostPage.galleryChromeScrim = null
+                }
+            }
+        }
+        DisposableEffect(hostPage, hostedFlight) {
             val flightDrawer: (androidx.compose.ui.graphics.drawscope.DrawScope.(Backdrop) -> Unit) = { page ->
                 val a = latestScrim()
                 if (a > 0f) drawRect(Color.Black.copy(alpha = a))
@@ -201,15 +218,10 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
                     }
                 }
             }
-            if (hostPage != null) {
-                hostPage.galleryChromeScrim = scrimGetter
-                if (hostedFlight) hostPage.galleryFlight = flightDrawer
-            }
+            if (hostedFlight && hostPage != null) hostPage.galleryFlight = flightDrawer
             onDispose {
-                session.snapshot = null
-                if (hostPage != null) {
-                    if (hostPage.galleryChromeScrim === scrimGetter) hostPage.galleryChromeScrim = null
-                    if (hostPage.galleryFlight === flightDrawer) hostPage.galleryFlight = null
+                if (hostPage != null && hostPage.galleryFlight === flightDrawer) {
+                    hostPage.galleryFlight = null
                 }
             }
         }
@@ -219,8 +231,20 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
             session.current = pager.currentPage
             session.anchor = session.anchorFor(session.current)
             session.hasFlightImage = returnStart != null
+            val needsPrewarm = galleryVisible && hostPage != null && session.hasFlightImage
+            if (hostPage != null && session.hasFlightImage) hostAttached = true
             session.flying=true;session.closing=true
-            scope.launch{ returning.animateTo(0f,tween(if(reduced)0 else 200,easing=LinearEasing));if(nav.gallery===session)nav.gallery=null }
+            scope.launch{
+                if (needsPrewarm) {
+                    withFrameNanos {}
+                    withFrameNanos {}
+                }
+                galleryVisible = false
+                returning.animateTo(0f,tween(if(reduced)0 else 200,easing=LinearEasing))
+                if (hostPage != null) withFrameNanos {}
+                hostAttached = false
+                if(nav.gallery===session)nav.gallery=null
+            }
         }
         BackHandler{close()}
         val dragModifier=if(session.closing)Modifier else Modifier.pointerInput(session,zoomed){awaitEachGesture{
@@ -233,9 +257,9 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
             }
         }}
         Box(Modifier.fillMaxSize().recordBackdrop(backdrop).drawBehind{
-            val opacity=scrimOpacity()
+            val opacity=if(galleryVisible)1f else scrimOpacity()
             if (opacity <= 0f) return@drawBehind
-            if (!hostedFlight) {
+            if (!hostedFlight || galleryVisible) {
                 drawRect(Color.Black.copy(alpha=opacity))
             } else if (splitOverflow) {
                 clipPath(Path().apply { addRect(hostBounds) }, ClipOp.Difference) {
@@ -245,7 +269,12 @@ fun clampGalleryOffset(offset:Offset,scale:Float,viewport:Size,image:Size):Offse
         }.then(dragModifier)){
             // Keep the pager and decoder at the final viewport size throughout the Hero flight.
             HorizontalPager(pager,Modifier.fillMaxSize().graphicsLayer{
-                alpha=if(hasHero&&session.flying)0f else if(session.closing)returning.value else progress.value
+                alpha=when {
+                    galleryVisible -> 1f
+                    hasHero && session.flying -> 0f
+                    session.closing -> returning.value
+                    else -> progress.value
+                }
                 translationX=slide;val shrink=(1-abs(slide)/(full.width/2)).coerceAtLeast(.8f);scaleX=shrink;scaleY=shrink
             },userScrollEnabled=!zoomed&&!session.flying,beyondViewportPageCount=1) {index->
                 key(index){var scale by remember{mutableFloatStateOf(1f)};var offset by remember{mutableStateOf(Offset.Zero)};var dimensions by remember{mutableStateOf(Size.Zero)};var loaded by remember{mutableStateOf(false)};var failed by remember{mutableStateOf(false)};var retry by remember{mutableIntStateOf(0)};var animation by remember{mutableStateOf<Job?>(null)}

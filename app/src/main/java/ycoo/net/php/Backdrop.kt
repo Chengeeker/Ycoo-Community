@@ -46,10 +46,12 @@ fun Modifier.recordBackdrop(state:Backdrop)=onGloballyPositioned {
     try{
         state.layer.record{
             this@drawWithContent.drawContent()
-            state.galleryFlight?.invoke(this, state)
         }
     }finally{state.recording=false}
     state.frame++;drawLayer(state.layer)
+}.drawWithContent{
+    drawContent()
+    state.galleryFlight?.invoke(this, state)
 }
 data class GlassStyle(val color:Color,val radius:Float=9999f,val thickness:Float=10f,val refractive:Float=1.19f,val chromatic:Float=.008f,val indicator:Boolean=false,val interaction:Float=0f,val dark:Boolean=false,val rim:Float=1f,val gallery:Boolean=false)
 fun glassUniforms(style:GlassStyle,width:Float,height:Float,density:Float):Map<String,FloatArray> {
