@@ -116,9 +116,11 @@ private object NoPressIndication:IndicationNodeFactory {
     val site=LocalSite.current; val haptic=LocalHapticFeedback.current
     return {if(site.prefs.getBoolean("haptics",true)) haptic.performHapticFeedback(type); action()}
 }
-@Composable fun SectionCard(modifier:Modifier=Modifier,color:Color=Color.Unspecified,content:@Composable ColumnScope.()->Unit) {
+@Composable fun SectionCard(modifier:Modifier=Modifier,color:Color=Color.Unspecified,segmented:Boolean=true,content:@Composable ()->Unit) {
     val s=MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=if(color!=Color.Unspecified) color else if(s.surface==Color.Black) s.surfaceContainer else s.surfaceContainerLow) {Column(content=content)}
+    val cardColor=if(color!=Color.Unspecified) color else if(s.surface==Color.Black) s.surfaceContainer else s.surfaceContainerLow
+    if(segmented) SegmentedSettingsSurface(color=cardColor,outerRadius=24.dp,modifier=modifier,content=content)
+    else Surface(modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=cardColor) {Column(content=content)}
 }
 @Composable fun OriginalFab(onClick:()->Unit,modifier:Modifier=Modifier,content:@Composable ()->Unit) {
     FloatingActionButton(onClick=tap(onClick),modifier=modifier,shape=RoundedCornerShape(20.dp),

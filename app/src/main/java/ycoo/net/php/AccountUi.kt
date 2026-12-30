@@ -53,7 +53,7 @@ fun accountOpen(site:Site,nav:Nav,route:String,title:String?=null) {if(title!=nu
         verticalArrangement=Arrangement.spacedBy(16.dp),
         overscrollEffect=null
     ) {
-        item {SectionCard(color=MaterialTheme.colorScheme.settingsCardColor()) {
+        item {SectionCard(color=MaterialTheme.colorScheme.settingsCardColor(),segmented=false) {
             Row(Modifier.fillMaxWidth().clickable(onClick=tap {accountOpen(site,nav,"profile:${site.uid}")}).padding(if(site.loggedIn)PaddingValues(start=20.dp,top=12.dp,end=16.dp,bottom=8.dp)else PaddingValues(20.dp)).heightIn(min=72.dp),verticalAlignment=Alignment.CenterVertically) {
                 if(accountAvatar!=null) {
                     val modifier=Modifier.size(60.dp).clip(CircleShape)
