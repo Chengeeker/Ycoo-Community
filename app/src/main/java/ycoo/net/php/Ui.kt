@@ -120,7 +120,7 @@ private object NoPressIndication:IndicationNodeFactory {
     val s=MaterialTheme.colorScheme
     val cardColor=if(color!=Color.Unspecified) color else if(s.surface==Color.Black) s.surfaceContainer else s.surfaceContainerLow
     if(segmented) SegmentedSettingsSurface(color=cardColor,outerRadius=24.dp,modifier=modifier,content=content)
-    else Surface(modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=cardColor) {Column(content=content)}
+    else Surface(modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=cardColor) {Column { content() }}
 }
 @Composable fun OriginalFab(onClick:()->Unit,modifier:Modifier=Modifier,content:@Composable ()->Unit) {
     FloatingActionButton(onClick=tap(onClick),modifier=modifier,shape=RoundedCornerShape(20.dp),
